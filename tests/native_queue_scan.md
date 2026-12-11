@@ -8,7 +8,7 @@
 export ROOT=/dev/shm/006idc-public-v10-remediation-20261210/10.7.5
 export LEGACY_TEST_DSN='mysql:host=127.0.0.1;port=18996;dbname=v10_public_legacy_fixture;charset=utf8mb4'
 export LEGACY_TEST_DB_USER='<隔离库用户>'
-export LEGACY_TEST_DB_PASSWORD='<隔离库口令>'
+: "${LEGACY_TEST_DB_PASSWORD:?由受控执行端注入隔离口令}"
 export LEGACY_QUEUE_CLIENT_ID='<全新合成客户ID>'
 export LEGACY_QUEUE_CLIENT_JWT='<该客户原生JWT>'
 export LEGACY_TEST_ADMIN_JWT='<隔离站管理员JWT>'
