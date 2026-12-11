@@ -6,6 +6,7 @@ use addon\idcsmart_client_level\model\ClientLevelService;
 use addon\idcsmart_client_level\model\BenefitLedgerService;
 use addon\idcsmart_client_level\model\ReferralService;
 use addon\idcsmart_client_level\model\ProductRebateService;
+use addon\idcsmart_client_level\model\WithdrawService;
 use app\event\controller\PluginAdminBaseController;
 
 class AdminController extends PluginAdminBaseController
@@ -107,6 +108,23 @@ class AdminController extends PluginAdminBaseController
     public function logs()
     {
         return $this->success(ClientLevelService::logs($this->request->param()));
+    }
+
+    public function recoveryWithdrawals()
+    {
+        return $this->success(WithdrawService::listRows(0,
+            ['status' => 'submitting', 'page' => (int) $this->request->param('page', 1), 'limit' => 100], true));
+    }
+
+    public function recoverWithdrawal()
+    {
+        return json(WithdrawService::recoverOfficialSubmission(
+            (int) $this->request->param('id', 0),
+            (string) $this->request->param('action', ''),
+            (int) $this->request->param('official_withdraw_id', 0),
+            (string) $this->request->param('evidence_note', ''),
+            function_exists('get_admin_id') ? (int) get_admin_id() : 0
+        ));
     }
 
     public function binds()

@@ -22,4 +22,5 @@ return [
     'clientarea_auth_idcsmart_client_level_withdrawals' => 'View withdrawals',
     'clientarea_auth_idcsmart_client_level_create_withdrawal' => 'Create withdrawal',
     'clientarea_auth_idcsmart_client_level_cancel_withdrawal' => 'Cancel withdrawal',
+    'clientarea_auth_idcsmart_client_level_submit_official_withdrawal' => 'Submit for official review',
 ];

@@ -12,6 +12,7 @@
   var methodSubmitting = false;
   var withdrawMethodsLoaded = false;
   var withdrawSubmitting = false;
+  var officialMethods = [];
 
   function headers(withBody) {
     var result = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
@@ -96,6 +97,7 @@
     return node('span', 'icl-status is-' + value, labels[value] || value || '-');
   }
   function withdrawalStatusBadge(item) {
+    if (item && item.status === 'submitting') return node('span', 'icl-status is-pending', '官方提交待核');
     if (item && item.status === 'pending') {
       return node(
         'span',
@@ -318,6 +320,7 @@
 
   function loadMethods() {
     return request('/withdraw/methods').then(function (data) {
+      officialMethods = data.official_methods || [];
       var select = el('icl-withdraw-method'); select.textContent = '';
       (data.list || []).forEach(function (item) { var option = node('option', '', item.type + ' · ' + item.account_mask + ' · ' + item.name_mask); option.value = item.id; select.appendChild(option); });
       if (!data.list || !data.list.length) { var empty = node('option', '', '请先添加收款方式'); empty.value = ''; select.appendChild(empty); }
@@ -329,12 +332,31 @@
     return request('/withdrawals?limit=100').then(function (data) {
       var rows = el('icl-withdraw-rows'); rows.textContent = '';
       (data.list || []).forEach(function (item) {
-        var tr = node('tr'); tr.appendChild(cell('申请编号', item.business_no)); tr.appendChild(cell('金额', amount(item.amount))); tr.appendChild(cell('收款方式', item.method_type + ' · ' + item.account_mask)); var s = cell('状态', ''); s.appendChild(withdrawalStatusBadge(item)); tr.appendChild(s); tr.appendChild(cell('申请时间', date(item.create_time))); var action = cell('操作', ''); if (item.status === 'pending' && Number(item.official_withdraw_id || 0) === 0) { var button = node('button', 'icl-secondary-btn', '取消'); button.type = 'button'; button.addEventListener('click', function () { cancelWithdraw(item.id); }); action.appendChild(button); } else action.textContent = '-'; tr.appendChild(action); rows.appendChild(tr);
+        var tr = node('tr'); tr.appendChild(cell('申请编号', item.business_no)); tr.appendChild(cell('金额', amount(item.amount))); tr.appendChild(cell('收款方式', item.method_type + ' · ' + item.account_mask)); var s = cell('状态', ''); s.appendChild(withdrawalStatusBadge(item)); tr.appendChild(s); tr.appendChild(cell('申请时间', date(item.create_time))); var action = cell('操作', '');
+        if (item.status === 'pending' && Number(item.official_withdraw_id || 0) === 0) {
+          if (Number(item.eligible_review_time || 0) <= Date.now() / 1000 && officialMethods.length) {
+            var select = node('select');
+            officialMethods.forEach(function (method) { var option = node('option', '', method.name); option.value = method.id; select.appendChild(option); });
+            select.setAttribute('aria-label', '官方提现方式');
+            action.appendChild(select);
+            var submit = node('button', 'icl-secondary-btn', '提交官方审核'); submit.type = 'button';
+            submit.addEventListener('click', function () { submitOfficialWithdrawal(item.id, select.value); });
+            action.appendChild(submit);
+          }
+          var button = node('button', 'icl-secondary-btn', '取消'); button.type = 'button'; button.addEventListener('click', function () { cancelWithdraw(item.id); }); action.appendChild(button);
+        } else action.textContent = item.status === 'submitting' ? '请联系管理员核对官方记录' : '-';
+        tr.appendChild(action); rows.appendChild(tr);
       });
       if (!data.list || !data.list.length) emptyRow(rows, 6, '暂无提现记录');
     });
   }
-  function loadWithdrawals() { return Promise.all([loadMethods(), loadWithdrawRows()]).then(function () { loaded.withdrawals = true; }).catch(function (e) { message(e.message, false); }); }
+  function loadWithdrawals() { return loadMethods().then(loadWithdrawRows).then(function () { loaded.withdrawals = true; }).catch(function (e) { message(e.message, false); }); }
+  function submitOfficialWithdrawal(id, methodId) {
+    if (!window.confirm('确认用所选官方方式提交审核？提交结果未知时请先核对记录，不要重复申请。')) return;
+    request('/withdrawal/' + id + '/submit-official', { method: 'POST', body: JSON.stringify({ official_method_id: Number(methodId) }) })
+      .then(function () { message('已提交官方审核', true); return loadWithdrawRows(); })
+      .catch(function (e) { message(e.message, false); loadWithdrawRows(); });
+  }
   function cancelWithdraw(id) {
     if (!window.confirm('确定取消这笔提现申请吗？冻结金额将返回可提现余额。')) return;
     var buttons = Array.prototype.slice.call(el('icl-withdraw-rows').querySelectorAll('button'));

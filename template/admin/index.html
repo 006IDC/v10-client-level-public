@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="/plugins/addon/idcsmart_client_level/public/client-level-admin.css?v=1.6.3">
+<link rel="stylesheet" href="/plugins/addon/idcsmart_client_level/public/client-level-admin.css?v=1.6.4">
 
 <div id="icl-admin" class="icl-page">
   <header class="icl-hero">
@@ -23,6 +23,7 @@
     <button type="button" data-tab="products">返利商品</button>
     <button type="button" data-tab="settings">规则设置</button>
     <button type="button" data-tab="logs">变更记录</button>
+    <button type="button" data-tab="withdraw-recovery">提现待核</button>
   </nav>
 
   <section class="icl-panel is-active" data-panel="levels">
@@ -128,6 +129,25 @@
     </div>
   </section>
 
+  <section class="icl-panel" data-panel="withdraw-recovery">
+    <div class="icl-section-head"><h2>官方提现提交待核</h2><button id="icl-refresh-recovery" class="icl-btn" type="button">刷新</button></div>
+    <p>先到官方提现管理核对原生单据。只有确认其客户、方式、金额、收款资料和提交时间均对应，才能填原生单号关联；确认原生没有创建记录后，才可解锁。本操作不会创建或修改官方单。</p>
+    <div class="icl-table-wrap"><table class="icl-table">
+      <thead><tr><th>本地 ID</th><th>业务号</th><th>金额</th><th>方式 ID</th><th>提交时间</th></tr></thead>
+      <tbody id="icl-recovery-rows"></tbody>
+    </table></div>
+    <div><button id="icl-recovery-prev" class="icl-btn" type="button">上一页</button>
+      <span id="icl-recovery-page">第 1 页</span>
+      <button id="icl-recovery-next" class="icl-btn" type="button">下一页</button></div>
+    <form id="icl-recovery-form" class="icl-form">
+      <label>本地申请 ID<input id="icl-recovery-local-id" type="number" min="1" required></label>
+      <label>原生提现 ID（关联时填写）<input id="icl-recovery-official-id" type="number" min="1"></label>
+      <label>核对依据（不填客户个人资料）<textarea id="icl-recovery-evidence" rows="2" maxlength="450" required></textarea></label>
+      <div><button class="icl-btn icl-btn-primary" type="button" data-recovery-action="bind">核对后关联</button>
+        <button class="icl-btn" type="button" data-recovery-action="unlock">确认无单并解锁</button></div>
+    </form>
+  </section>
+
   <dialog id="icl-level-dialog" class="icl-dialog">
     <form id="icl-level-form" class="icl-form">
       <div class="icl-section-head"><h2 id="icl-dialog-title">新增等级</h2><button id="icl-close-dialog" class="icl-icon-btn" type="button" aria-label="关闭">×</button></div>
@@ -171,4 +191,4 @@
   </dialog>
 </div>
 
-<script src="/plugins/addon/idcsmart_client_level/public/client-level-admin.js?v=1.6.3"></script>
+<script src="/plugins/addon/idcsmart_client_level/public/client-level-admin.js?v=1.6.4"></script>

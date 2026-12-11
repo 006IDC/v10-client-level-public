@@ -57,7 +57,8 @@ class IndexController extends PluginBaseController
 
     public function withdrawMethods()
     {
-        return $this->ok(['list' => WithdrawService::methods($this->clientId())]);
+        return $this->ok(['list' => WithdrawService::methods($this->clientId()),
+            'official_methods' => WithdrawService::officialMethods()]);
     }
 
     public function saveWithdrawMethod()
@@ -88,6 +89,14 @@ class IndexController extends PluginBaseController
     public function cancelWithdrawal()
     {
         return json(WithdrawService::cancel($this->clientId(), (int) $this->request->param('id', 0)));
+    }
+
+    public function submitOfficialWithdrawal()
+    {
+        return json(WithdrawService::submitOfficial(
+            $this->clientId(), (int) $this->request->param('id', 0),
+            (int) $this->request->param('official_method_id', 0)
+        ));
     }
 
     private function clientId()

@@ -44,6 +44,8 @@ return [
                     $controller . 'saveLevelPolicy',
                     $controller . 'matureBenefits',
                     $controller . 'halfAgentImport',
+                    $controller . 'recoveryWithdrawals',
+                    $controller . 'recoverWithdrawal',
                 ],
             ],
         ],

@@ -21,5 +21,6 @@ return [
     'clientarea_auth_idcsmart_client_level_withdrawals' => '查看提现记录',
     'clientarea_auth_idcsmart_client_level_create_withdrawal' => '申请提现',
     'clientarea_auth_idcsmart_client_level_cancel_withdrawal' => '取消提现',
+    'clientarea_auth_idcsmart_client_level_submit_official_withdrawal' => '提交官方审核',
     'nav_plugin_addon_idcsmart_client_level_clientarea' => '会员等级与推广权益',
 ];

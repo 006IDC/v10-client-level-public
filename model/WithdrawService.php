@@ -176,6 +176,7 @@ class WithdrawService
                 'status' => self::PENDING,
                 'admin_id' => 0,
                 'official_withdraw_id' => 0,
+                'official_method_id' => 0,
                 'review_note' => '',
                 'paid_reference' => '',
                 'eligible_review_time' => $eligibleReviewTime,
@@ -201,10 +202,243 @@ class WithdrawService
         return self::release((int) $id, self::PENDING, self::CANCELLED, (int) $clientId, 0, '用户取消');
     }
 
-    /**
-     * 冻结期结束后才把申请发布到 V10 官方提现表。这使官方审核页
-     * 成为唯一审核入口，同时不会暴露一条可被提前审核的记录。
-     */
+    public static function officialMethods()
+    {
+        if (!class_exists(\addon\idcsmart_withdraw\model\IdcsmartWithdrawMethodModel::class)) {
+            return [];
+        }
+        try {
+            $result = (new \addon\idcsmart_withdraw\model\IdcsmartWithdrawMethodModel())->idcsmartWithdrawMethodList();
+            return is_array($result['list'] ?? null) ? $result['list'] : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /** 本人已过冻结期的申请才可交给官方提现入口。 */
+    public static function submitOfficial($clientId, $id, $officialMethodId)
+    {
+        $clientId = (int) $clientId;
+        $id = (int) $id;
+        $officialMethodId = (int) $officialMethodId;
+        if ($clientId <= 0 || $id <= 0 || !function_exists('get_client_id')
+            || (int) get_client_id() !== $clientId || !self::officialIntegrationAvailable()) {
+            return ['status' => 400, 'msg' => '请本人登录后提交官方提现'];
+        }
+        $validMethod = false;
+        foreach (self::officialMethods() as $method) {
+            if ((int) ($method['id'] ?? 0) === $officialMethodId) {
+                $validMethod = true;
+                break;
+            }
+        }
+        if (!$validMethod) {
+            return ['status' => 400, 'msg' => '请选择有效的官方提现方式'];
+        }
+
+        Db::startTrans();
+        try {
+            $row = Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('id', $id)->where('client_id', $clientId)->lock(true)->find();
+            if (!$row || (string) $row['status'] !== self::PENDING
+                || (int) $row['official_withdraw_id'] > 0) {
+                Db::rollback();
+                return ['status' => 409, 'msg' => '该申请已提交或待核，请刷新记录'];
+            }
+            if (self::eligibleReviewTime($row) > time()) {
+                Db::rollback();
+                return ['status' => 400, 'msg' => '提现冻结期尚未结束'];
+            }
+            if (self::clientHasDebt($clientId)) {
+                Db::rollback();
+                return ['status' => 400, 'msg' => '存在退款待抵扣，暂不能提现'];
+            }
+            $account = self::decrypt($row['account_cipher']);
+            $name = self::decrypt($row['name_cipher']);
+            if ($account === '' || $name === '') {
+                Db::rollback();
+                return ['status' => 400, 'msg' => '收款资料不可用，请联系管理员'];
+            }
+            $before = self::officialListSnapshot($clientId);
+            if ($before === null) {
+                Db::rollback();
+                return ['status' => 400, 'msg' => '官方提现记录暂不可核对'];
+            }
+            $affected = Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('id', $id)->where('status', self::PENDING)
+                ->update(['status' => 'submitting', 'official_method_id' => $officialMethodId,
+                    'review_note' => '官方提交结果待核', 'update_time' => time()]);
+            if ((int) $affected !== 1) {
+                throw new \RuntimeException('withdraw_submit_race');
+            }
+            Db::commit();
+        } catch (\Throwable $e) {
+            Db::rollback();
+            return ['status' => 400, 'msg' => '提交准备失败，请刷新后重试'];
+        }
+
+        $result = null;
+        try {
+            $result = (new \addon\idcsmart_withdraw\model\IdcsmartWithdrawModel())->idcsmartWithdraw([
+                'source' => self::OFFICIAL_SOURCE,
+                'amount' => $row['amount'],
+                'method_id' => $officialMethodId,
+                'card_number' => (string) $row['method_type'] === 'bank' ? $account : '',
+                'account' => $account,
+                'name' => $name,
+                'fee' => 0,
+            ]);
+        } catch (\Throwable $e) {
+            // 提交结果未知时先查官方列表；绝不盲目重提。
+        }
+        $after = self::officialListSnapshot($clientId);
+        if ((int) ($result['status'] ?? 0) === 200
+            && $after !== null && $after['count'] === $before['count'] + 1
+            && $after['latest_id'] > $before['latest_id']) {
+            $officialId = $after['latest_id'];
+            Db::startTrans();
+            try {
+                $official = Db::name('addon_idcsmart_withdraw')->where('id', $officialId)->lock(true)->find();
+                $linked = Db::name('addon_idcsmart_client_level_withdraw')
+                    ->where('official_withdraw_id', $officialId)->find();
+                if ($official && !$linked) {
+                    $bound = Db::name('addon_idcsmart_client_level_withdraw')
+                        ->where('id', $id)->where('client_id', $clientId)
+                        ->where('status', 'submitting')->where('official_withdraw_id', 0)
+                        ->update(['official_withdraw_id' => $officialId, 'status' => self::PENDING,
+                            'review_note' => '已提交官方审核', 'update_time' => time()]);
+                    if ((int) $bound === 1) {
+                        Db::commit();
+                        return ['status' => 200, 'msg' => '已提交官方审核', 'data' => ['official_withdraw_id' => $officialId]];
+                    }
+                }
+                Db::rollback();
+            } catch (\Throwable $e) {
+                Db::rollback();
+            }
+        }
+        if ($after !== null && $after['count'] === $before['count']
+            && is_array($result) && (int) ($result['status'] ?? 0) !== 200) {
+            Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('id', $id)->where('client_id', $clientId)->where('status', 'submitting')
+                ->where('official_withdraw_id', 0)
+                ->update(['status' => self::PENDING, 'review_note' => '官方提交未成功，请核对方式后重试', 'update_time' => time()]);
+            return ['status' => 400, 'msg' => (string) ($result['msg'] ?? '官方提交未成功，请稍后重试')];
+        }
+        return ['status' => 409, 'msg' => '官方提交结果待核，请勿重复申请'];
+    }
+
+    private static function officialListSnapshot($clientId)
+    {
+        try {
+            $result = (new \addon\idcsmart_withdraw\model\IdcsmartWithdrawModel())
+                ->idcsmartWithdrawList(['source' => self::OFFICIAL_SOURCE, 'client_id' => (int) $clientId,
+                    'limit' => 1, 'page' => 1, 'sort' => 'desc', 'orderby' => 'id'], 'home');
+            if (!is_array($result) || !isset($result['count']) || !is_array($result['list'] ?? null)) {
+                return null;
+            }
+            return ['count' => (int) $result['count'],
+                'latest_id' => (int) ($result['list'][0]['id'] ?? 0)];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** 管理员只在核对原生单据后恢复未知提交；绝不从此入口创建官方单。 */
+    public static function recoverOfficialSubmission($id, $action, $officialId, $evidence, $adminId)
+    {
+        $id = (int) $id;
+        $officialId = (int) $officialId;
+        $adminId = (int) $adminId;
+        $action = trim((string) $action);
+        $evidence = trim((string) $evidence);
+        $evidenceLength = function_exists('mb_strlen') ? mb_strlen($evidence, 'UTF-8') : strlen($evidence);
+        if ($id <= 0 || $adminId <= 0 || !in_array($action, ['bind', 'unlock'], true)
+            || $evidenceLength < 10 || $evidenceLength > 450
+            || ($action === 'bind' && $officialId <= 0)) {
+            return ['status' => 400, 'msg' => '请填写有效的复核动作、原生单据和核对依据'];
+        }
+        Db::startTrans();
+        try {
+            $row = Db::name('addon_idcsmart_client_level_withdraw')->where('id', $id)->lock(true)->find();
+            if (!$row) {
+                Db::rollback();
+                return ['status' => 404, 'msg' => '本地提现申请不存在'];
+            }
+            if ($action === 'bind' && (int) $row['official_withdraw_id'] === $officialId) {
+                Db::rollback();
+                return ['status' => 200, 'msg' => '该申请已关联所核原生单据'];
+            }
+            if ($action === 'unlock' && (string) $row['status'] === self::PENDING
+                && (int) $row['official_withdraw_id'] === 0
+                && strpos((string) $row['review_note'], '人工确认未创建：') === 0) {
+                Db::rollback();
+                return ['status' => 200, 'msg' => '该申请已解锁'];
+            }
+            if ((string) $row['status'] !== 'submitting' || (int) $row['official_withdraw_id'] !== 0) {
+                Db::rollback();
+                return ['status' => 409, 'msg' => '该申请并非待核的未知提交'];
+            }
+            $account = self::decrypt($row['account_cipher']);
+            $name = self::decrypt($row['name_cipher']);
+            if ($account === '' || $name === '') {
+                Db::rollback();
+                return ['status' => 400, 'msg' => '本地收款资料无法核对'];
+            }
+            if ($action === 'bind') {
+                $official = Db::name('addon_idcsmart_withdraw')->where('id', $officialId)->lock(true)->find();
+                $duplicate = Db::name('addon_idcsmart_client_level_withdraw')
+                    ->where('official_withdraw_id', $officialId)->where('id', '<>', $id)->find();
+                $methodId = (int) ($row['official_method_id'] ?? 0);
+                if (!$official || $duplicate || $methodId <= 0
+                    || (string) $official['source'] !== self::OFFICIAL_SOURCE
+                    || (int) $official['client_id'] !== (int) $row['client_id']
+                    || (int) $official['addon_idcsmart_withdraw_method_id'] !== $methodId
+                    || Money::compare($official['amount'], $row['amount']) !== 0
+                    || (string) $official['account'] !== $account
+                    || (string) $official['name'] !== $name
+                    || (int) $official['create_time'] < (int) $row['update_time']
+                    || (int) $official['create_time'] > time()) {
+                    Db::rollback();
+                    return ['status' => 409, 'msg' => '原生单据身份不匹配或已有本地关联'];
+                }
+                $changes = ['official_withdraw_id' => $officialId, 'status' => self::PENDING,
+                    'review_note' => '人工核对绑定：' . $evidence, 'admin_id' => $adminId, 'update_time' => time()];
+                $event = 'withdraw_recovery_bind';
+            } else {
+                if ((int) $row['update_time'] > time() - 600) {
+                    Db::rollback();
+                    return ['status' => 409, 'msg' => '提交仍可能进行中，请稍后复核'];
+                }
+                $possible = Db::name('addon_idcsmart_withdraw')
+                    ->where('source', self::OFFICIAL_SOURCE)->where('client_id', (int) $row['client_id'])
+                    ->where('amount', $row['amount'])->where('account', $account)->where('name', $name)
+                    ->where('create_time', '>=', (int) $row['update_time'])->find();
+                if ($possible) {
+                    Db::rollback();
+                    return ['status' => 409, 'msg' => '仍有可能对应的原生单据，不可解锁重提'];
+                }
+                $changes = ['status' => self::PENDING, 'review_note' => '人工确认未创建：' . $evidence,
+                    'admin_id' => $adminId, 'update_time' => time()];
+                $event = 'withdraw_recovery_unlock';
+            }
+            $affected = Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('id', $id)->where('status', 'submitting')->where('official_withdraw_id', 0)
+                ->update($changes);
+            if ((int) $affected !== 1) {
+                throw new \RuntimeException('withdraw_recovery_race');
+            }
+            ReferralService::audit($event, (int) $row['client_id'], 0, 'admin', $adminId,
+                ['withdraw_id' => $id, 'official_withdraw_id' => $officialId, 'evidence' => $evidence], true);
+            Db::commit();
+            return ['status' => 200, 'msg' => $action === 'bind' ? '已关联原生单据' : '已确认无单并解锁'];
+        } catch (\Throwable $e) {
+            Db::rollback();
+            return ['status' => 400, 'msg' => '复核未完成，请检查数据后重试'];
+        }
+    }
+
+    /** 冻结期后的申请仅报告可提交状态；官方创建必须由本人显式发起。 */
     public static function publishEligibleToOfficial($limit = 100, $clientId = 0)
     {
         $limit = min(500, max(1, (int) $limit));
@@ -212,25 +446,24 @@ class WithdrawService
         if (!self::officialIntegrationAvailable()) {
             return ['status' => 400, 'msg' => '官方提现插件不可用', 'data' => ['published' => 0]];
         }
-        $query = Db::name('addon_idcsmart_client_level_withdraw')
-            ->where('status', self::PENDING)
-            ->where('official_withdraw_id', 0)
-            ->order('id', 'asc');
-        if ($clientId > 0) {
-            $query->where('client_id', $clientId);
-        }
-        $rows = $query->limit($limit)->select()->toArray();
-        $published = 0;
-        foreach ($rows as $row) {
-            $eligibleReviewTime = self::eligibleReviewTime($row);
-            if ($eligibleReviewTime > time()) {
-                continue;
+        $ready = 0;
+        $lastId = 0;
+        do {
+            $query = Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('status', self::PENDING)->where('official_withdraw_id', 0)
+                ->where('id', '>', $lastId)->order('id', 'asc');
+            if ($clientId > 0) {
+                $query->where('client_id', $clientId);
             }
-            if (self::publishOfficialRow((int) $row['id'])) {
-                $published++;
+            $rows = $query->limit($limit)->select()->toArray();
+            foreach ($rows as $row) {
+                $lastId = (int) $row['id'];
+                if (self::eligibleReviewTime($row) <= time()) {
+                    $ready++;
+                }
             }
-        }
-        return ['status' => 200, 'msg' => '官方提现发布完成', 'data' => ['published' => $published]];
+        } while (count($rows) === $limit);
+        return ['status' => 200, 'msg' => '可提交申请已核对', 'data' => ['ready' => $ready, 'published' => 0]];
     }
 
     /**
@@ -243,16 +476,19 @@ class WithdrawService
         if (!self::officialIntegrationAvailable()) {
             return ['status' => 400, 'msg' => '官方提现插件不可用', 'data' => ['synced' => 0]];
         }
-        $query = Db::name('addon_idcsmart_client_level_withdraw')
-            ->where('official_withdraw_id', '>', 0)
-            ->whereIn('status', [self::PENDING, self::APPROVED])
-            ->order('id', 'asc');
-        if ($clientId > 0) {
-            $query->where('client_id', $clientId);
-        }
-        $rows = $query->field('id,client_id,official_withdraw_id')->limit($limit)->select()->toArray();
         $synced = 0;
-        foreach ($rows as $row) {
+        $lastId = 0;
+        do {
+            $query = Db::name('addon_idcsmart_client_level_withdraw')
+                ->where('official_withdraw_id', '>', 0)
+                ->whereIn('status', [self::PENDING, self::APPROVED])
+                ->where('id', '>', $lastId)->order('id', 'asc');
+            if ($clientId > 0) {
+                $query->where('client_id', $clientId);
+            }
+            $rows = $query->field('id,client_id,official_withdraw_id')->limit($limit)->select()->toArray();
+            foreach ($rows as $row) {
+                $lastId = (int) $row['id'];
             $official = Db::name('addon_idcsmart_withdraw')->alias('w')
                 ->leftJoin('transaction t', 't.id=w.transaction_id')
                 ->field('w.id,w.source,w.status,w.reason,w.transaction_id,w.update_time,t.transaction_number')
@@ -263,11 +499,10 @@ class WithdrawService
                 continue;
             }
             $status = (int) $official['status'];
-            // 尚未实际汇款时，退款欠额优先撤销在途提现。官方已经确认
-            // 汇款(status=3)则必须如实同步，欠额留待后续权益抵扣。
-            if ($status !== 3 && self::clientHasDebt((int) $row['client_id'])) {
-                self::reconcileRefundExposure((int) $row['client_id']);
-                $synced++;
+            // 官方尚未汇款且有退款欠额时，保留冻结等待官方处理。
+            // 已确认汇款(status=3)则如实同步，欠额留待后续权益抵扣。
+            if (in_array($status, [0, 1], true) && self::clientHasDebt((int) $row['client_id'])) {
+                // 官方尚未驳回或汇款，保持冻结并等待官方处理。
                 continue;
             }
             if ($status === 1) {
@@ -282,15 +517,16 @@ class WithdrawService
                 self::markOfficialPaid((int) $official['id'], $reference !== '' ? $reference : 'OFFICIAL-' . (int) $official['id']);
                 $synced++;
             }
-        }
+            }
+        } while (count($rows) === $limit);
         return ['status' => 200, 'msg' => '官方提现对账完成', 'data' => ['synced' => $synced]];
     }
 
     /**
-     * 退款冲正后撤销尚未实际汇款的提现，释放整笔冻结并优先抵扣欠额。
+     * 退款冲正后处理未进入官方审核的申请；已进入官方流程的保留冻结待核。
      *
-     * 一笔提现可能大于本次退款短缺，因此整笔驳回后把净剩余返还可提现，
-     * 由用户按新净额重新提交。官方已汇款记录只做如实对账，不能伪撤销。
+     * 一笔提现可能大于本次退款短缺，本地未提交申请整笔驳回后返还净额。
+     * 官方已汇款记录只做如实对账，不能伪撤销。
      */
     public static function reconcileRefundExposure($clientId, $orderId = 0)
     {
@@ -302,36 +538,27 @@ class WithdrawService
 
         $rejected = 0;
         $paid = 0;
-        $checked = 0;
-        while ($checked < 200 && self::clientHasDebt($clientId)) {
+        $lastId = 0;
+        while (self::clientHasDebt($clientId)) {
             $rows = Db::name('addon_idcsmart_client_level_withdraw')
                 ->where('client_id', $clientId)
                 ->whereIn('status', [self::PENDING, self::APPROVED])
-                ->order('create_time', 'asc')->order('id', 'asc')
+                ->where('id', '>', $lastId)->order('id', 'asc')
                 ->limit(20)->select()->toArray();
             if (empty($rows)) {
                 break;
             }
-            $progress = false;
             foreach ($rows as $row) {
+                $lastId = (int) $row['id'];
                 if (!self::clientHasDebt($clientId)) {
                     break;
                 }
-                $checked++;
                 $outcome = self::rejectWithdrawalForRefund((int) $row['id'], $orderId);
                 if ($outcome === 'rejected') {
                     $rejected++;
-                    $progress = true;
                 } elseif ($outcome === 'paid') {
                     $paid++;
-                    $progress = true;
                 }
-                if ($checked >= 200) {
-                    break;
-                }
-            }
-            if (!$progress) {
-                break;
             }
         }
 
@@ -366,84 +593,10 @@ class WithdrawService
         } elseif ($event === 'reopen_approved' || $event === 'reopen_pending') {
             // 驳回时冻结额已释放并可能被使用，官方的“恢复状态”不能
             // 无条件重新冻结。保持财务守恒，要求用户重新提交新申请。
-            self::markOfficialRejected($officialId, '推广权益驳回后已释放冻结，请用户重新提交', $adminId);
-            self::forceOfficialRejected($officialId, '推广权益驳回后已释放冻结，请用户重新提交');
+            ReferralService::audit('withdraw_official_reopened_needs_review', 0, 0, 'admin', $adminId,
+                ['official_withdraw_id' => $officialId]);
         }
         return true;
-    }
-
-    private static function publishOfficialRow($id)
-    {
-        $debtClientId = 0;
-        Db::startTrans();
-        try {
-            $row = Db::name('addon_idcsmart_client_level_withdraw')->where('id', (int) $id)->lock(true)->find();
-            if (!$row || (string) $row['status'] !== self::PENDING || (int) $row['official_withdraw_id'] > 0) {
-                Db::rollback();
-                return false;
-            }
-            $eligibleReviewTime = self::eligibleReviewTime($row);
-            if ($eligibleReviewTime > time()) {
-                Db::rollback();
-                return false;
-            }
-            BenefitLedgerService::ensureAccount((int) $row['client_id']);
-            $benefitAccount = Db::name('addon_idcsmart_client_level_benefit_account')
-                ->where('client_id', (int) $row['client_id'])->lock(true)->find();
-            if (Money::compare($benefitAccount['debt'] ?? 0, '0.00') > 0) {
-                $debtClientId = (int) $row['client_id'];
-                Db::rollback();
-                self::reconcileRefundExposure($debtClientId);
-                return false;
-            }
-            $account = self::decrypt($row['account_cipher']);
-            $name = self::decrypt($row['name_cipher']);
-            $methodId = self::officialMethodId((string) $row['method_type']);
-            if ($account === '' || $name === '' || $methodId <= 0) {
-                throw new \RuntimeException('official_withdraw_payload_invalid');
-            }
-            $officialId = (int) Db::name('addon_idcsmart_withdraw')->insertGetId([
-                'source' => self::OFFICIAL_SOURCE,
-                'amount' => $row['amount'],
-                'method' => (string) $row['method_type'],
-                'addon_idcsmart_withdraw_method_id' => $methodId,
-                'card_number' => (string) $row['method_type'] === 'bank' ? $account : '',
-                // 2.0.1 官方页面对收款方式名称和机器值的判断不一致，
-                // 银行卡同时填 account，确保官方审核弹窗可见。
-                'account' => $account,
-                'name' => $name,
-                'notes' => '推广权益提现 ' . $row['business_no'] . '；已完成强制冻结期',
-                'client_id' => (int) $row['client_id'],
-                'status' => 0,
-                'reason' => '',
-                'admin_id' => 0,
-                'fee' => '0.00',
-                'transaction_id' => 0,
-                'create_time' => (int) $row['create_time'],
-                'update_time' => time(),
-            ]);
-            if ($officialId <= 0) {
-                throw new \RuntimeException('official_withdraw_insert_failed');
-            }
-            $affected = Db::name('addon_idcsmart_client_level_withdraw')
-                ->where('id', (int) $row['id'])
-                ->where('status', self::PENDING)
-                ->where('official_withdraw_id', 0)
-                ->update(['official_withdraw_id' => $officialId, 'update_time' => time()]);
-            if ((int) $affected !== 1) {
-                throw new \RuntimeException('official_withdraw_link_race');
-            }
-            ReferralService::audit('withdraw_publish_official', (int) $row['client_id'], 0, 'system', 0, [
-                'withdraw_id' => (int) $row['id'],
-                'official_withdraw_id' => $officialId,
-                'amount' => $row['amount'],
-            ], true);
-            Db::commit();
-            return true;
-        } catch (\Throwable $e) {
-            Db::rollback();
-            return false;
-        }
     }
 
     private static function markOfficialApproved($officialId, $adminId)
@@ -462,7 +615,6 @@ class WithdrawService
             }
             if (in_array((string) $row['status'], [self::REJECTED, self::CANCELLED], true)) {
                 Db::rollback();
-                self::forceOfficialRejected((int) $officialId, '推广权益冻结已释放，请用户重新提交');
                 return false;
             }
             BenefitLedgerService::ensureAccount((int) $row['client_id']);
@@ -472,7 +624,6 @@ class WithdrawService
                 $clientId = (int) $row['client_id'];
                 Db::rollback();
                 self::reconcileRefundExposure($clientId);
-                self::forceOfficialRejected((int) $officialId, '关联推广订单退款，申请已撤销，请按剩余净权益重新提交');
                 return false;
             }
             if ((string) $row['status'] === self::APPROVED) {
@@ -481,8 +632,6 @@ class WithdrawService
             }
             if (self::eligibleReviewTime($row) > time()) {
                 Db::rollback();
-                Db::name('addon_idcsmart_withdraw')->where('id', (int) $officialId)->where('source', self::OFFICIAL_SOURCE)
-                    ->update(['status' => 0, 'reason' => '强制冻结期尚未结束', 'update_time' => time()]);
                 return false;
             }
             $affected = Db::name('addon_idcsmart_client_level_withdraw')->where('id', (int) $row['id'])
@@ -583,18 +732,6 @@ class WithdrawService
         }
     }
 
-    private static function forceOfficialRejected($officialId, $reason)
-    {
-        try {
-            Db::name('addon_idcsmart_withdraw')
-                ->where('id', (int) $officialId)
-                ->where('source', self::OFFICIAL_SOURCE)
-                ->whereIn('status', [0, 1])
-                ->update(['status' => 2, 'reason' => self::textLimit($reason, 500), 'update_time' => time()]);
-        } catch (\Throwable $e) {
-        }
-    }
-
     private static function rejectWithdrawalForRefund($id, $orderId)
     {
         Db::startTrans();
@@ -613,12 +750,9 @@ class WithdrawService
                     Db::commit();
                     return self::markOfficialPaid($officialId, self::officialPaidReference($official)) ? 'paid' : 'skipped';
                 }
-                if ($official && in_array((int) $official['status'], [0, 1], true)) {
-                    Db::name('addon_idcsmart_withdraw')->where('id', $officialId)->whereIn('status', [0, 1])->update([
-                        'status' => 2,
-                        'reason' => '关联推广订单退款，申请已撤销，请按剩余净权益重新提交',
-                        'update_time' => time(),
-                    ]);
+                if (!$official || in_array((int) $official['status'], [0, 1], true)) {
+                    Db::commit();
+                    return 'needs_official_action';
                 }
             }
 
@@ -679,13 +813,12 @@ class WithdrawService
 
     private static function clientDebt($clientId)
     {
-        try {
-            $value = Db::name('addon_idcsmart_client_level_benefit_account')
-                ->where('client_id', (int) $clientId)->value('debt');
-            return Money::normalize($value ?? 0);
-        } catch (\Throwable $e) {
-            return '0.00';
+        $value = Db::name('addon_idcsmart_client_level_benefit_account')
+            ->where('client_id', (int) $clientId)->value('debt');
+        if ($value === null) {
+            throw new \RuntimeException('withdraw_debt_unavailable');
         }
+        return Money::normalize($value);
     }
 
     private static function officialPaidReference($official)
@@ -724,40 +857,16 @@ class WithdrawService
             if (!$plugin || (int) $plugin['status'] !== 1) {
                 return false;
             }
-            Db::name('addon_idcsmart_withdraw')->where('id', 0)->count();
-            return Db::name('addon_idcsmart_withdraw_method')->count() > 0;
+            return class_exists(\addon\idcsmart_withdraw\model\IdcsmartWithdrawModel::class)
+                && !empty(self::officialMethods());
         } catch (\Throwable $e) {
             return false;
         }
     }
 
-    private static function officialMethodId($type)
-    {
-        $type = strtolower(trim((string) $type));
-        $keywords = [
-            'bank' => ['银行', 'bank'],
-            'alipay' => ['支付宝', 'alipay'],
-            'wechat' => ['微信', 'wechat', 'weixin'],
-            'other' => ['其他', 'other'],
-        ];
-        $methods = Db::name('addon_idcsmart_withdraw_method')->field('id,name')->order('id', 'asc')->select()->toArray();
-        foreach ($methods as $method) {
-            $name = function_exists('mb_strtolower')
-                ? mb_strtolower((string) $method['name'], 'UTF-8')
-                : strtolower((string) $method['name']);
-            foreach ($keywords[$type] ?? [] as $keyword) {
-                if (strpos($name, $keyword) !== false) {
-                    return (int) $method['id'];
-                }
-            }
-        }
-        return !empty($methods) ? (int) $methods[0]['id'] : 0;
-    }
-
     public static function listRows($clientId, $param = [], $admin = false)
     {
         if (!$admin && (int) $clientId > 0) {
-            self::publishEligibleToOfficial(20, (int) $clientId);
             self::syncOfficialStatuses(50, (int) $clientId);
         }
         $page = max(1, (int) ($param['page'] ?? 1));
@@ -772,7 +881,7 @@ class WithdrawService
             $query->where('status', trim((string) $param['status']));
         }
         $count = (int) (clone $query)->count();
-        $list = $query->field('id,business_no,client_id,amount,method_type,account_mask,name_mask,status,admin_id,official_withdraw_id,review_note,paid_reference,paid_time,eligible_review_time,create_time,update_time')
+        $list = $query->field('id,business_no,client_id,amount,method_type,account_mask,name_mask,status,admin_id,official_withdraw_id,official_method_id,review_note,paid_reference,paid_time,eligible_review_time,create_time,update_time')
             ->order('id', 'desc')->page($page, $limit)->select()->toArray();
         foreach ($list as &$row) {
             $row['eligible_review_time'] = self::eligibleReviewTime($row);

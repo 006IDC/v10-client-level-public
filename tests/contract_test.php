@@ -24,6 +24,7 @@ function requireNotContains($haystack, $needle, $label)
 
 $entry = file_get_contents($root . '/IdcsmartClientLevel.php');
 $routes = file_get_contents($root . '/route.php');
+$adminAuth = file_get_contents($root . '/auth.php');
 $model = file_get_contents($root . '/model/IdcsmartClientLevelModel.php');
 $service = file_get_contents($root . '/model/ClientLevelService.php');
 
@@ -53,6 +54,7 @@ $requiredHooks = [
 foreach ($requiredHooks as $method) {
     requireContains($entry, 'public function ' . $method . '(', 'V10 Hook');
 }
+requireContains($entry, 'ClientLevelService::processExpiredManualOverrides(', '分钟任务应处理到期人工等级');
 
 $requiredTables = [
     'addon_idcsmart_client_level',
@@ -105,11 +107,12 @@ requireContains($model, 'class IdcsmartClientLevelModel', '核心直连模型');
 requireContains($model, 'public function productDiscount(', '核心直连折扣方法');
 requireContains($model, 'public function clientDiscount(', 'Server 模块折扣方法');
 requireContains($model, "'discount' => \$discount", 'Hook 折扣返回字段');
-requireContains($entry, "'version' => '1.6.3'", '发布版本');
+requireContains($entry, "'version' => '1.6.4'", '发布版本');
 requireContains($entry, '`referral_level_amount`', '既有等级策略表推广贡献门槛');
 requireContains($entry, '$this->ensureClientareaNavigation();', '覆盖升级前台导航同步');
 requireContains($entry, '$this->ensureHookRegistrations();', '覆盖升级 Hook 同步');
 requireContains($entry, '`official_withdraw_id`', '官方提现幂等关联字段');
+requireContains($entry, '`official_method_id`', '未知提交的官方方式身份快照');
 requireContains($entry, '`eligible_review_time`', '提交时冻结审核时间快照');
 requireContains($entry, 'removeLegacyWithdrawalAdminAuth', '旧插件提现权限清理迁移');
 requireContains($entry, "Db::name('nav')->insertGetId", '前台 nav 幂等补齐');
@@ -161,12 +164,18 @@ requireNotContains($withdraw, 'public static function adminDetail(', '不应保�
 requireContains($withdraw, 'aes_password_encode', '收款账号加密存储');
 requireContains($withdraw, 'eligibleReviewTime', '提现冻结期服务端校验');
 requireContains($withdraw, "OFFICIAL_SOURCE = 'IdcsmartClientLevel'", '官方提现来源标识');
-requireContains($withdraw, 'publishEligibleToOfficial', '冻结期后发布官方提现');
+requireContains($withdraw, 'submitOfficial', '冻结期后本人显式提交官方提现');
+requireContains($withdraw, 'recoverOfficialSubmission', '未知提交人工核对恢复入口');
+requireContains($withdraw, 'idcsmartWithdrawList', '官方公开列表关联新单');
+requireNotContains($withdraw, "Db::name('addon_idcsmart_withdraw')->insert", '不得直接创建官方提现私表记录');
+requireNotContains($withdraw, 'forceOfficialRejected', '不得私自驳回官方提现');
 requireContains($withdraw, 'syncOfficialStatuses', '官方提现状态对账');
 requireContains($withdraw, 'reconcileRefundExposure', '退款撤销在途提现');
 requireContains($withdraw, 'withdraw_refund_release', '退款释放冻结财务流水');
 requireContains($withdraw, "ReferralService::audit('withdraw_method_delete'", '收款方式删除审计');
-requireContains($withdraw, "'withdraw_publish_official'", '官方提现发布审计');
+requireContains($routes, "Route::post('withdrawal/:id/submit-official'", '本人提交官方提现路由');
+requireContains($routes, "Route::post('withdrawal/:id/recover'", '管理员核对恢复路由');
+requireContains($adminAuth, "'recoverWithdrawal'", '管理员恢复权限');
 requireContains($service, 'WithdrawService::reconcileRefundExposure', '退款 Hook 联动提现对账');
 
 $referral = file_get_contents($root . '/model/ReferralService.php');
@@ -252,7 +261,7 @@ foreach ([
 }
 
 if (substr_count($entry, 'CREATE TABLE IF NOT EXISTS') !== 20) {
-    failTest('1.6.3 不应新增业务表');
+    failTest('1.6.4 不应新增业务表');
 }
 
 echo "contract_test: OK\n";
