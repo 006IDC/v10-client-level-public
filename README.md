@@ -1,10 +1,15 @@
 # V10 用户等级与推广权益插件（开源版）
 
+**发行版本：** [v1.6.4](https://github.com/006IDC/v10-client-level-public/releases/tag/v1.6.4)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [发行验证](docs/RELEASE-1.6.4.md)。
+
+仅支持声明已验的指定10.7.5与PC场景；原生mobile、10.4.6及真实渠道未外推。同公开旧版走原生本地升级，不用卸载重装代替。
+
+
 适用于 ZJMF-CBAP V10 的用户等级与推广权益 Addon，使用独立消费和推广贡献门槛，并衔接官方提现流程。
 
 [使用文档](docs/repository-guide.md) · [部署说明](docs/DEPLOYMENT.md) · [版本下载](https://github.com/006IDC/v10-client-level-public/releases) · [更新记录](CHANGELOG.md)
 
-**当前发行：** [v1.6.3](https://github.com/006IDC/v10-client-level-public/releases/tag/v1.6.3)
+
 
 ## 主要功能
 
@@ -15,16 +20,16 @@
 
 ## 安装与升级
 
-目标基线：V10 10.4.6、PHP 7.3.33、MySQL 5.7；需 BCMath 扩展。
+已验环境：指定V10 10.7.5、PHP7.4.34、MySQL5.7.44，需BCMath。
 
-1. 从 [Releases](https://github.com/006IDC/v10-client-level-public/releases) 下载 `idcsmart_client_level_v1.6.3_zjmf_v10_import.zip`，核对 `SHA256SUMS.txt`，通过 V10 原生流程安装并启用。
-2. 保持 `IdcsmartClientLevel / idcsmart_client_level` 身份；提前配置官方提现插件与收款方式。已有用户按[部署与升级](docs/DEPLOYMENT.md)说明重算，详细配置见[使用文档](docs/repository-guide.md)。
+1. 从 [Releases](https://github.com/006IDC/v10-client-level-public/releases) 下载 `idcsmart_client_level_v1.6.4_zjmf_v10_import.zip`，核对 `SHA256SUMS.txt`，通过 V10 原生流程安装并启用。
+2. 保持 `IdcsmartClientLevel / idcsmart_client_level` 身份；提前配置官方提现插件与收款方式。同公开旧版按[部署与升级](docs/INSTALLATION.md)原位升级，历史权益先只读核对，详细配置见[使用文档](docs/repository-guide.md)。
 
 > 普通开源安装包不等同部署方签名升级包；充值不计消费，退款强制回算。
 
 ## 版本与兼容性
 
-- V10 10.7.x 实例须另做运行时集成测试；部署和升级要求以对应版本文档为准。
+- 本候选已在指定 V10 10.7.5 原包的隔离实例完成运行时验收；其他 10.7.x 包与实际部署仍须按对应版本文档单独核对。
 - 2026-10-22 维护了 GitHub Actions 依赖，仅更新工作流与说明，保留当前公开发行版本。完整变化见[更新记录](CHANGELOG.md)。
 
 ## 许可证与维护

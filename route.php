@@ -35,6 +35,8 @@ Route::group('console/v1/client_level', function () {
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'index', '_action' => 'create_withdrawal']);
     Route::post('withdrawal/:id/cancel', "\\addon\\idcsmart_client_level\\controller\\clientarea\\IndexController@cancelWithdrawal")
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'index', '_action' => 'cancel_withdrawal']);
+    Route::post('withdrawal/:id/submit-official', "\\addon\\idcsmart_client_level\\controller\\clientarea\\IndexController@submitOfficialWithdrawal")
+        ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'index', '_action' => 'submit_official_withdrawal']);
 })
     ->middleware(\app\http\middleware\CheckHome::class)
     ->middleware(\app\http\middleware\ParamFilter::class)
@@ -59,6 +61,8 @@ Route::group(DIR_ADMIN . '/v1/client_level', function () {
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'binds']);
     Route::get('benefit/flows', "\\addon\\idcsmart_client_level\\controller\\AdminController@benefitFlows")
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'benefit_flows']);
+    Route::get('withdrawals/recovery', "\\addon\\idcsmart_client_level\\controller\\AdminController@recoveryWithdrawals")
+        ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'recovery_withdrawals']);
     Route::get('level/:id/policy', "\\addon\\idcsmart_client_level\\controller\\AdminController@levelPolicy")
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'level_policy']);
     Route::get(':id', "\\addon\\idcsmart_client_level\\controller\\AdminController@levelDetail")
@@ -88,6 +92,8 @@ Route::group(DIR_ADMIN . '/v1/client_level', function () {
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'mature_benefits']);
     Route::post('half_agent/import', "\\addon\\idcsmart_client_level\\controller\\AdminController@halfAgentImport")
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'half_agent_import']);
+    Route::post('withdrawal/:id/recover', "\\addon\\idcsmart_client_level\\controller\\AdminController@recoverWithdrawal")
+        ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'recover_withdrawal']);
     Route::put(':id', "\\addon\\idcsmart_client_level\\controller\\AdminController@updateLevel")
         ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'admin', '_action' => 'update_level']);
     Route::delete(':id', "\\addon\\idcsmart_client_level\\controller\\AdminController@deleteLevel")

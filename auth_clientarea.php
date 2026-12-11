@@ -22,6 +22,7 @@ return [
                     'IndexController::withdrawals',
                     'IndexController::createWithdrawal',
                     'IndexController::cancelWithdrawal',
+                    'IndexController::submitOfficialWithdrawal',
                 ],
                 'auth_rule_title' => [
                     'clientarea_auth_idcsmart_client_level_detail',
@@ -36,6 +37,7 @@ return [
                     'clientarea_auth_idcsmart_client_level_withdrawals',
                     'clientarea_auth_idcsmart_client_level_create_withdrawal',
                     'clientarea_auth_idcsmart_client_level_cancel_withdrawal',
+                    'clientarea_auth_idcsmart_client_level_submit_official_withdrawal',
                 ],
             ],
         ],

@@ -21,7 +21,7 @@ class IdcsmartClientLevel extends Plugin
         'title' => '用户等级、双轴贡献与推广权益',
         'description' => '基于官方用户等级，支持本人消费、推广权益贡献、提现和后台人工调级。',
         'author' => '006IDC',
-        'version' => '1.6.3',
+        'version' => '1.6.4',
     ];
 
     public function install()
@@ -180,7 +180,7 @@ class IdcsmartClientLevel extends Plugin
      */
     public function minuteCron($param = [])
     {
-        WithdrawService::publishEligibleToOfficial(100);
+        ClientLevelService::processExpiredManualOverrides(500);
         WithdrawService::syncOfficialStatuses(200);
         return true;
     }
@@ -558,6 +558,7 @@ class IdcsmartClientLevel extends Plugin
   `name_cipher` text NULL, `name_mask` varchar(100) NOT NULL DEFAULT '',
   `status` varchar(20) NOT NULL DEFAULT 'pending', `admin_id` int(11) unsigned NOT NULL DEFAULT 0,
   `official_withdraw_id` bigint(20) unsigned NOT NULL DEFAULT 0 COMMENT 'V10官方提现ID',
+  `official_method_id` int(11) unsigned NOT NULL DEFAULT 0 COMMENT '本次原生提交所选方式ID',
   `review_note` varchar(500) NOT NULL DEFAULT '', `paid_reference` varchar(100) NOT NULL DEFAULT '',
   `paid_time` int(11) unsigned NOT NULL DEFAULT 0, `eligible_review_time` int(11) unsigned NOT NULL DEFAULT 0 COMMENT '提交时锁定的最早审核时间',
   `create_time` int(11) unsigned NOT NULL DEFAULT 0, `update_time` int(11) unsigned NOT NULL DEFAULT 0,
@@ -645,6 +646,7 @@ class IdcsmartClientLevel extends Plugin
             ],
             'addon_idcsmart_client_level_withdraw' => [
                 'official_withdraw_id' => "bigint(20) unsigned NOT NULL DEFAULT 0 COMMENT 'V10官方提现ID'",
+                'official_method_id' => "int(11) unsigned NOT NULL DEFAULT 0 COMMENT '本次原生提交所选方式ID'",
                 'eligible_review_time' => "int(11) unsigned NOT NULL DEFAULT 0 COMMENT '提交时锁定的最早审核时间'",
             ],
         ];

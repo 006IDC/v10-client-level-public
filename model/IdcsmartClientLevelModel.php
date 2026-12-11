@@ -39,11 +39,27 @@ class IdcsmartClientLevelModel extends Model
         }
 
         $level = IdcsmartClientLevelClientLinkModel::alias('cl')
-            ->field('l.id,l.name,l.discount_percent,l.background_color,l.discount_status,l.status')
+            ->field('l.id,l.name,l.discount_percent,l.background_color,l.discount_status,l.status,cl.manual_lock')
             ->leftJoin('addon_idcsmart_client_level l', 'l.id=cl.addon_idcsmart_client_level_id')
             ->where('cl.client_id', $clientId)
             ->where('l.status', 1)
             ->find();
+        if ($level && (int) ($level['manual_lock'] ?? 0) === 1) {
+            $expired = Db::name('addon_idcsmart_client_level_manual_override')
+                ->where('client_id', $clientId)->where('status', 1)
+                ->where('end_time', '>', 0)->where('end_time', '<=', time())
+                ->value('id');
+            if ($expired) {
+                $result = ClientLevelService::recalculateClient($clientId, 'manual_expired');
+                if ((int) ($result['status'] ?? 0) !== 200) {
+                    return [];
+                }
+                $level = IdcsmartClientLevelClientLinkModel::alias('cl')
+                    ->field('l.id,l.name,l.discount_percent,l.background_color,l.discount_status,l.status,cl.manual_lock')
+                    ->leftJoin('addon_idcsmart_client_level l', 'l.id=cl.addon_idcsmart_client_level_id')
+                    ->where('cl.client_id', $clientId)->where('l.status', 1)->find();
+            }
+        }
         if (empty($level) || (int) $level['discount_status'] !== 1) {
             return [];
         }

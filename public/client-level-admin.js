@@ -7,7 +7,7 @@
   var firstSegment = window.location.pathname.split('/').filter(Boolean)[0] || 'admin';
   var apiBase = '/' + firstSegment + '/v1/client_level';
   var messageTimer = 0;
-  var state = { levels: [], clients: [], axisSettings: {}, productPage: 1, productLimit: 50, productCount: 0 };
+  var state = { levels: [], clients: [], axisSettings: {}, productPage: 1, productLimit: 50, productCount: 0, recoveryPage: 1 };
   var nodes = {
     message: document.getElementById('icl-message'),
     stats: document.getElementById('icl-stats'),
@@ -16,6 +16,7 @@
     binds: document.getElementById('icl-binds'),
     products: document.getElementById('icl-products'),
     logs: document.getElementById('icl-logs'),
+    recoveryRows: document.getElementById('icl-recovery-rows'),
     levelDialog: document.getElementById('icl-level-dialog'),
     levelFeedback: document.getElementById('icl-level-feedback'),
     clientDialog: document.getElementById('icl-client-dialog')
@@ -165,6 +166,7 @@
       if (tab === 'products') loadProducts(1);
       if (tab === 'settings') loadSettings();
       if (tab === 'logs') loadLogs();
+      if (tab === 'withdraw-recovery') loadRecovery();
     });
   });
 
@@ -604,6 +606,46 @@
   document.getElementById('icl-refresh-logs').addEventListener('click', function () {
     var button = this;
     runReadAction(button, '刷新中…', function () { return loadLogs(false); }, '变更记录已更新');
+  });
+  function loadRecovery(silent) {
+    return request('/withdrawals/recovery?page=' + state.recoveryPage).then(function (data) {
+      nodes.recoveryRows.textContent = '';
+      (data.list || []).forEach(function (item) {
+        var row = make('tr');
+        [item.id, item.business_no, money(item.amount), item.official_method_id || '-', time(item.update_time)]
+          .forEach(function (value) { row.appendChild(make('td', '', String(value))); });
+        row.addEventListener('click', function () {
+          document.getElementById('icl-recovery-local-id').value = item.id;
+        });
+        nodes.recoveryRows.appendChild(row);
+      });
+      if (!data.list || !data.list.length) emptyRow(nodes.recoveryRows, 5, '暂无官方提交待核记录');
+      document.getElementById('icl-recovery-page').textContent = '第 ' + state.recoveryPage + ' 页，共 ' + Number(data.count || 0) + ' 笔';
+      document.getElementById('icl-recovery-prev').disabled = state.recoveryPage <= 1;
+      document.getElementById('icl-recovery-next').disabled = state.recoveryPage * 100 >= Number(data.count || 0);
+      return true;
+    }).catch(function (error) { if (!silent) showMessage(error.message, false); return false; });
+  }
+  document.getElementById('icl-refresh-recovery').addEventListener('click', function () { loadRecovery(false); });
+  document.getElementById('icl-recovery-prev').addEventListener('click', function () { state.recoveryPage--; loadRecovery(false); });
+  document.getElementById('icl-recovery-next').addEventListener('click', function () { state.recoveryPage++; loadRecovery(false); });
+  root.querySelectorAll('[data-recovery-action]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var action = button.getAttribute('data-recovery-action');
+      var localId = Number(document.getElementById('icl-recovery-local-id').value || 0);
+      var officialId = Number(document.getElementById('icl-recovery-official-id').value || 0);
+      var evidence = document.getElementById('icl-recovery-evidence').value.trim();
+      if (!localId || (action === 'bind' && !officialId) || evidence.length < 10) {
+        showMessage('请填写本地申请、原生单据和至少 10 字的核对依据', false); return;
+      }
+      if (!window.confirm(action === 'bind' ? '已在官方提现管理核对这笔原生单据？' : '已确认原生没有创建这笔提现，且提交已结束？')) return;
+      setBusy(button, true, '正在核对…');
+      request('/withdrawal/' + localId + '/recover', { method: 'POST', body: JSON.stringify({
+        action: action, official_withdraw_id: officialId, evidence_note: evidence
+      }) }).then(function () { showMessage('复核结果已保存', true); return loadRecovery(true); })
+        .catch(function (error) { showMessage(error.message, false); })
+        .then(function () { setBusy(button, false); });
+    });
   });
   document.getElementById('icl-rebuild-all').addEventListener('click', function () {
     var actionButton = this;

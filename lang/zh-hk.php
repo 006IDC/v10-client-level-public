@@ -22,4 +22,5 @@ return [
     'clientarea_auth_idcsmart_client_level_withdrawals' => '查看提現記錄',
     'clientarea_auth_idcsmart_client_level_create_withdrawal' => '申請提現',
     'clientarea_auth_idcsmart_client_level_cancel_withdrawal' => '取消提現',
+    'clientarea_auth_idcsmart_client_level_submit_official_withdrawal' => '提交官方審核',
 ];
