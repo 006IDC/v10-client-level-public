@@ -10,4 +10,6 @@
 
 使用条件：本包提供等级入口，同功能等级提供者保持一套。提现需启用原生IdcsmartWithdraw、可加载其提现/方式模型并配置可用方式；本轮只验指定原包配套版本。真实出款未验。
 
-下载 `idcsmart_client_level_v1.6.4_zjmf_v10_import.zip` 并核本目录校验文件。源码提交 `d0f4c4991535b6319d5a35394b91945972413751`；安装包SHA256 `01ec60f41e61657c5fd48af1b3686cbb3512c54aca107088a19480beabc6c3e6`。不要把GitHub自动源码压缩包当作插件安装包。
+下载 `idcsmart_client_level_v1.6.4_zjmf_v10_import.zip` 并核本目录校验文件。本地已验候选来源提交（未作为公开 tag 提交）`d0f4c4991535b6319d5a35394b91945972413751`；安装包SHA256 `01ec60f41e61657c5fd48af1b3686cbb3512c54aca107088a19480beabc6c3e6`。不要把GitHub自动源码压缩包当作插件安装包。
+
+公开源码以本版本 tag 实际指向的提交为准，见对应 GitHub Release 正文中的公开源码链接。
