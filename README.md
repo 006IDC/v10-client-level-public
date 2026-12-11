@@ -2,7 +2,7 @@
 
 **发行版本：** [v1.6.4](https://github.com/006IDC/v10-client-level-public/releases/tag/v1.6.4)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [发行验证](docs/RELEASE-1.6.4.md)。
 
-仅支持声明已验的指定10.7.5与PC场景；原生mobile、10.4.6及真实渠道未外推。同公开旧版走原生本地升级，不用卸载重装代替。
+支持指定10.7.5原包；官方默认 PC 主题同时提供响应式手机 H5。具体已验业务见兼容范围，10.4.6、独立 mobile 与第三方主题未验。同公开旧版走原生本地升级，不用卸载重装代替。
 
 
 适用于 ZJMF-CBAP V10 的用户等级与推广权益 Addon，使用独立消费和推广贡献门槛，并衔接官方提现流程。
