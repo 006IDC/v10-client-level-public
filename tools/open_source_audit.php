@@ -109,8 +109,8 @@ if (count(array_unique($templateHashes)) > 1) {
 
 $runtimeForbidden = ['README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE', 'NOTICE.md'];
 $entry = isset($files['IdcsmartClientLevel.php']) ? (string) file_get_contents($files['IdcsmartClientLevel.php']) : '';
-if (!preg_match("/'version'\\s*=>\\s*'1\\.6\\.4'/", $entry)) {
-    $failures[] = 'candidate plugin version is not 1.6.4';
+if (!preg_match("/'version'\\s*=>\\s*'1\\.6\\.5'/", $entry)) {
+    $failures[] = 'candidate plugin version is not 1.6.5';
 }
 foreach ($runtimeForbidden as $relative) {
     if (strpos($entry, $relative) !== false) {
@@ -133,5 +133,5 @@ echo json_encode([
     'dangerous_primitive_scan' => 'passed',
     'identity_and_domain_scan' => 'passed',
     'client_templates_identical' => true,
-    'version' => '1.6.4',
+    'version' => '1.6.5',
 ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL;

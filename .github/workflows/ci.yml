@@ -29,6 +29,8 @@ jobs:
         run: |
           php tests/money_test.php
           php tests/contract_test.php
+          php tests/new_order_amount_test.php
+          php tests/native_quote_adapter_test.php
       - name: JavaScript syntax
         run: |
           node --check public/client-level-admin.js
