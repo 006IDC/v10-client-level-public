@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:
@@ -13,22 +15,32 @@ concurrency:
 
 jobs:
   static-tests:
+    name: ${{ matrix.php == '7.4' && 'static-tests' || 'static-tests (8.3)' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.3']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '7.4'
+          php-version: ${{ matrix.php }}
           extensions: bcmath, zip
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '20'
+          node-version: '22'
       - name: PHP syntax
         run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Unit and contract tests
         run: |
           php tests/money_test.php
           php tests/contract_test.php
+          php tests/expired_discount_test.php
+          php tests/official_submit_test.php
+          php tests/withdraw_scan_test.php
           php tests/new_order_amount_test.php
           php tests/native_quote_adapter_test.php
       - name: JavaScript syntax
@@ -43,3 +55,5 @@ jobs:
           php tools/build_github_source.php
           unzip -t dist/*_zjmf_v10_import.zip
           unzip -t dist/*_github_source.zip
+      - name: Verify V10 release metadata and archive
+        run: python3 .github/check_package.py

@@ -109,7 +109,8 @@ requireContains($model, 'class IdcsmartClientLevelModel', '核心直连模型');
 requireContains($model, 'public function productDiscount(', '核心直连折扣方法');
 requireContains($model, 'public function clientDiscount(', 'Server 模块折扣方法');
 requireContains($model, "'discount' => \$discount", 'Hook 折扣返回字段');
-requireContains($entry, "'version' => '1.6.7'", '发布版本');
+$releaseVersion = substr(json_decode(file_get_contents(__DIR__ . '/../docs/RELEASE-ASSETS.json'), true)['version'], 1);
+requireContains($entry, "'version' => '{$releaseVersion}'", '发布版本');
 requireContains($entry, '`referral_level_amount`', '既有等级策略表推广贡献门槛');
 requireContains($entry, '$this->ensureClientareaNavigation();', '覆盖升级前台导航同步');
 requireContains($entry, '$this->ensureHookRegistrations();', '覆盖升级 Hook 同步');
@@ -265,7 +266,7 @@ foreach ([
 }
 
 if (substr_count($entry, 'CREATE TABLE IF NOT EXISTS') !== 20) {
-    failTest('1.6.7 不应新增业务表');
+    failTest('不应新增业务表');
 }
 
 echo "contract_test: OK\n";
