@@ -22,12 +22,17 @@ class IdcsmartClientLevel extends Plugin
         'title' => '用户等级、双轴贡献与推广权益',
         'description' => '基于官方用户等级，支持本人消费、推广权益贡献、提现和后台人工调级。',
         'author' => '006IDC',
-        'version' => '1.6.6',
+        'version' => '1.6.7',
         'hook_order' => -1000,
     ];
 
     public function install()
     {
+        $other = Db::name('plugin')->where('module', 'addon')->where('status', 1)
+            ->whereIn('name', ['SixCustomerGrade', 'SixClientLevel'])->value('name');
+        if ($other) {
+            throw new \RuntimeException('请先停用另一用户等级插件，再安装本插件：' . $other);
+        }
         $this->migrate();
         ClientLevelService::ensureSeedData();
         $this->removeLegacyWithdrawalAdminAuth();
@@ -43,7 +48,6 @@ class IdcsmartClientLevel extends Plugin
         }
         $this->removeLegacyWithdrawalAdminAuth();
         $this->ensureHookRegistrations();
-        $this->ensureOrderPricingHookOrder();
         $this->ensureClientareaNavigation();
         return true;
     }
@@ -56,6 +60,9 @@ class IdcsmartClientLevel extends Plugin
 
     public function clientDiscountByAmount($param)
     {
+        if ($this->officialGradeEnabled()) {
+            return ['status' => 400, 'msg' => 'not applicable'];
+        }
         $model = new IdcsmartClientLevelModel();
         $result = $model->clientDiscountByAmount($param);
         OrderPricingService::recordNativeGrade((array) $param, (array) $result);
@@ -70,6 +77,12 @@ class IdcsmartClientLevel extends Plugin
     public function afterOrderCreate($param)
     {
         return OrderPricingService::after((int) ($param['id'] ?? 0));
+    }
+
+    private function officialGradeEnabled(): bool
+    {
+        return (bool) Db::name('plugin')->where('module', 'addon')->where('name', 'SixClientLevel')
+            ->where('status', 1)->value('id');
     }
 
     public function getClientLevelList($param)
@@ -699,6 +712,8 @@ class IdcsmartClientLevel extends Plugin
      */
     private function ensureHookRegistrations()
     {
+        $enabled = (int) Db::name('plugin')->where('module', 'addon')
+            ->where('name', 'IdcsmartClientLevel')->value('status');
         $hooks = [
             'before_order_create',
             'after_order_create',
@@ -719,26 +734,18 @@ class IdcsmartClientLevel extends Plugin
             if (empty($rows)) {
                 Db::name('plugin_hook')->insert([
                     'name' => $hook,
-                    'status' => 1,
+                    'status' => $enabled,
                     'plugin' => 'IdcsmartClientLevel',
                     'module' => 'addon',
                     'order' => 0,
                 ]);
                 continue;
             }
-            $keepId = (int) $rows[0]['id'];
-            Db::name('plugin_hook')->where('id', $keepId)->update(['status' => 1]);
             if (count($rows) > 1) {
                 $extraIds = array_map('intval', array_column(array_slice($rows, 1), 'id'));
                 Db::name('plugin_hook')->whereIn('id', $extraIds)->delete();
             }
         }
-    }
-
-    private function ensureOrderPricingHookOrder()
-    {
-        Db::name('plugin')->where('module', 'addon')->where('name', 'IdcsmartClientLevel')
-            ->update(['hook_order' => -1000, 'update_time' => time()]);
     }
 
     /**

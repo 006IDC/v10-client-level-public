@@ -53,11 +53,16 @@ namespace think\facade {
         private $where = [];
         public function __construct($table) { $this->table=$table; }
         public function where($field,$value) { $this->where[$field]=$value; return $this; }
+        public function whereIn($field,$values) { return $this; }
         public function order($field,$direction='asc') { return $this; }
         public function field($fields) { return $this; }
         public function find() { return $this->table==='order' ? Db::$order : null; }
-        public function value($field) { return $this->table==='host' && $field==='is_sub'
-            ? (Db::$subHosts[$this->where['id'] ?? 0] ?? 0) : 0; }
+        public function value($field) {
+            if ($this->table==='host' && $field==='is_sub') return Db::$subHosts[$this->where['id'] ?? 0] ?? 0;
+            if ($this->table==='plugin' && $field==='name' && !empty($GLOBALS['installConflict'])) return 'SixCustomerGrade';
+            if ($this->table==='plugin' && !empty($GLOBALS['officialGradeActive'])) return 1;
+            return 0;
+        }
         public function select() { return new Rows($this->table==='order_item' ? Db::$items : []); }
     }
     class Rows { private $rows; public function __construct($rows) {$this->rows=$rows;} public function toArray() {return $this->rows;} }
@@ -246,5 +251,14 @@ namespace {
     if (\think\facade\Db::$order['amount']!=='140.40') {
         throw new \RuntimeException('direct product settle without input price lost the grade');
     }
+    $GLOBALS['officialGradeActive']=true;
+    if ($plugin->clientDiscountByAmount(['client_id'=>1,'product_id'=>3,'scene'=>'host','amount'=>'156.00'])['status']!==400) {
+        throw new \RuntimeException('official grade did not take priority at quote hook');
+    }
+    $GLOBALS['officialGradeActive']=false;
+    $GLOBALS['installConflict']=true;
+    $rejected=false;
+    try { $plugin->install(); } catch (\RuntimeException $e) { $rejected=true; }
+    if (!$rejected) throw new \RuntimeException('new install accepted another active grade provider');
     echo "new_order_amount_test: OK\n";
 }
