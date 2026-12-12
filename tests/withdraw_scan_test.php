@@ -3,12 +3,19 @@
 namespace think\facade {
     class Db
     {
-        public static function name($table) { return new \WithdrawScanQuery($table); }
+        public static function name($table) {
+            if ($table === 'addon_idcsmart_withdraw') throw new \RuntimeException('official table bypasses model');
+            return new \WithdrawScanQuery($table);
+        }
     }
 }
 
 namespace addon\idcsmart_withdraw\model {
-    class IdcsmartWithdrawModel {}
+    class IdcsmartWithdrawModel {
+        public function __call($method, $args) {
+            return (new \WithdrawScanQuery('addon_idcsmart_withdraw'))->$method(...$args);
+        }
+    }
     class IdcsmartWithdrawMethodModel
     {
         public function idcsmartWithdrawMethodList() { return ['list' => [['id' => 3, 'name' => 'test']]]; }

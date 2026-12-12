@@ -45,7 +45,7 @@ if ($zip->open($temporaryOutput, ZipArchive::CREATE | ZipArchive::OVERWRITE) !==
     exit(1);
 }
 foreach ($runtimeFiles as $relative) {
-    if (!$zip->addFile($root . '/' . $relative, 'idcsmart_client_level/' . $relative)) {
+    if (!$zip->addFile($root . '/' . $relative, 'addon/idcsmart_client_level/' . $relative)) {
         $zip->close();
         fwrite(STDERR, "Cannot add {$relative}\n");
         exit(1);

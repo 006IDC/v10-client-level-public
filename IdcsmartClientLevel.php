@@ -22,7 +22,7 @@ class IdcsmartClientLevel extends Plugin
         'title' => '用户等级、双轴贡献与推广权益',
         'description' => '基于官方用户等级，支持本人消费、推广权益贡献、提现和后台人工调级。',
         'author' => '006IDC',
-        'version' => '1.6.5',
+        'version' => '1.6.6',
         'hook_order' => -1000,
     ];
 
