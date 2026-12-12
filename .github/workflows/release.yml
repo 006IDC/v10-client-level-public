@@ -31,7 +31,7 @@ jobs:
       - name: Check out release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.RELEASE_REF }}
+          ref: refs/tags/${{ env.RELEASE_REF }}
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -44,6 +44,7 @@ jobs:
         run: |
           php tests/money_test.php
           php tests/contract_test.php
+          php tests/expired_discount_test.php
           php tests/new_order_amount_test.php
           php tests/native_quote_adapter_test.php
           php tests/official_submit_test.php

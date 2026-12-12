@@ -1,6 +1,6 @@
 {
-  "version": "v1.6.6",
-  "installer": "idcsmart_client_level_v1.6.6_zjmf_v10_import.zip",
+  "version": "v1.6.7",
+  "installer": "idcsmart_client_level_v1.6.7_zjmf_v10_import.zip",
   "prerelease": false,
   "runtime_members": 32,
   "install_directory": "public/plugins/addon/idcsmart_client_level",

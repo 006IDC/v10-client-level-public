@@ -50,6 +50,9 @@ namespace {
         }
         public function value($field)
         {
+            if ($this->table === 'plugin') {
+                return !empty($GLOBALS['official_grade_active']) ? 1 : null;
+            }
             if ($this->table === 'addon_idcsmart_client_level_manual_override') {
                 return $GLOBALS['override_end'] <= time() ? 1 : null;
             }
@@ -78,6 +81,12 @@ namespace {
     $expired = $model->productDiscount(['client_id' => 7, 'product_id' => 8, 'amount' => '100.00']);
     if ($expired !== '0.00' || \addon\idcsmart_client_level\model\ClientLevelService::$calls !== 1) {
         fwrite(STDERR, "FAIL: 到期人工等级在直接报价时必须先刷新\n");
+        exit(1);
+    }
+    $GLOBALS['official_grade_active'] = true;
+    $official = $model->productDiscount(['client_id' => 7, 'product_id' => 8, 'amount' => '100.00']);
+    if ($official !== '0.00') {
+        fwrite(STDERR, "FAIL: 官方等级启用后直连模块仍计算旧等级折扣\n");
         exit(1);
     }
     fwrite(STDOUT, "expired_discount_test: OK\n");

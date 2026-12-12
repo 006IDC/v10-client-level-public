@@ -96,6 +96,12 @@ class IdcsmartClientLevelModel extends Model
      */
     public function productDiscount($param)
     {
+        // Some native modules call this model directly instead of the hook.
+        // The official grade provider owns those prices when it is active.
+        if (Db::name('plugin')->where('module', 'addon')->where('name', 'SixClientLevel')
+            ->where('status', 1)->value('id')) {
+            return '0.00';
+        }
         $level = $this->clientDiscount([
             'client_id' => $param['client_id'] ?? 0,
             'product_id' => $param['product_id'] ?? $param['id'] ?? 0,
