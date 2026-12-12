@@ -77,6 +77,9 @@ namespace {
     function get_client_id() { return 1; }
     function hook($name, $param) {
         if ($name !== 'apply_promo_code') throw new \RuntimeException('unexpected hook');
+        if (isset($GLOBALS['expectedCouponCode']) && $param['promo_code'] !== $GLOBALS['expectedCouponCode']) {
+            throw new \RuntimeException('checkout did not use the native global coupon');
+        }
         return [['status'=>200,'data'=>[
             'id'=>11,'discount'=>'31.20','exclude_with_client_level'=>$GLOBALS['couponExclusive'] ?? 1,
         ]]];
@@ -102,8 +105,12 @@ namespace {
         ['id'=>23,'order_id'=>22,'client_id'=>1,'host_id'=>21,'product_id'=>3,'type'=>'addon_promo_code','amount'=>'-31.20'],
     ];
     $entry['qty'] = 2;
+    $entry['config_options']['customfield'] = ['promo_code'=>'Global999'];
+    $entry['config_options']['promo_code'] = 'Stale123';
     $entry['customfield'] = ['promo_code'=>'Once1234'];
+    $GLOBALS['expectedCouponCode']='Once1234';
     $before = $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$entry]]);
+    unset($GLOBALS['expectedCouponCode']);
     if (($before['status'] ?? 200) !== 200) throw new \RuntimeException('valid once-only coupon cart rejected');
     $plugin->afterOrderCreate(['id'=>22,'customfield'=>[]]);
     if (\think\facade\Db::$order['amount'] !== '265.20') {
@@ -113,6 +120,46 @@ namespace {
     if (count($manual)!==1 || $manual[0]['host_id']!==22) {
         throw new \RuntimeException('once-only coupon did not leave the first host to the coupon');
     }
+    \think\facade\Db::$order=['id'=>29,'client_id'=>1,'type'=>'new','status'=>'Unpaid','amount'=>'312.00'];
+    \think\facade\Db::$items=[
+        ['id'=>91,'order_id'=>29,'client_id'=>1,'host_id'=>91,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+        ['id'=>92,'order_id'=>29,'client_id'=>1,'host_id'=>92,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+    ];
+    $globalOnly=$entry;
+    $globalOnly['customfield']=[];
+    $globalOnly['config_options']['customfield']=['promo_code'=>'Global999'];
+    $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$globalOnly]]);
+    $plugin->afterOrderCreate(['id'=>29,'customfield'=>[]]);
+    if (\think\facade\Db::$order['amount']!=='280.80') {
+        throw new \RuntimeException('global checkout code or stale option displaced the row coupon authority');
+    }
+    \think\facade\Db::$order=['id'=>30,'client_id'=>1,'type'=>'new','status'=>'Unpaid','amount'=>'312.00'];
+    \think\facade\Db::$items=[
+        ['id'=>101,'order_id'=>30,'client_id'=>1,'host_id'=>101,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+        ['id'=>102,'order_id'=>30,'client_id'=>1,'host_id'=>102,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+    ];
+    $ghostOnly=$globalOnly;
+    $ghostOnly['config_options']['customfield']=[];
+    $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$ghostOnly]]);
+    $plugin->afterOrderCreate(['id'=>30,'customfield'=>[]]);
+    if (\think\facade\Db::$order['amount']!=='280.80') {
+        throw new \RuntimeException('stale config option coupon changed a no-coupon checkout');
+    }
+    \think\facade\Db::$order=['id'=>31,'client_id'=>1,'type'=>'new','status'=>'Unpaid','amount'=>'280.80'];
+    \think\facade\Db::$items=[
+        ['id'=>111,'order_id'=>31,'client_id'=>1,'host_id'=>111,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+        ['id'=>112,'order_id'=>31,'client_id'=>1,'host_id'=>112,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
+        ['id'=>113,'order_id'=>31,'client_id'=>1,'host_id'=>111,'product_id'=>3,'type'=>'addon_promo_code','amount'=>'-31.20'],
+    ];
+    $rowOnly=$entry;
+    $rowOnly['config_options']['customfield']=[];
+    unset($rowOnly['config_options']['promo_code']);
+    $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$rowOnly]]);
+    $plugin->afterOrderCreate(['id'=>31,'customfield'=>[]]);
+    if (\think\facade\Db::$order['amount']!=='265.20') {
+        throw new \RuntimeException('cart row coupon without global code lost the remaining grade');
+    }
+    unset($entry['config_options']['promo_code']);
     \think\facade\Db::$order = ['id'=>23,'client_id'=>1,'type'=>'new','status'=>'Unpaid','amount'=>'296.40'];
     \think\facade\Db::$items = [
         ['id'=>31,'order_id'=>23,'client_id'=>1,'host_id'=>31,'product_id'=>3,'type'=>'host','amount'=>'156.00'],
@@ -122,11 +169,13 @@ namespace {
     $first=$entry;
     $first['qty']=1;
     $first['customfield']=[];
+    $first['config_options']['customfield']=[];
     $first['discount']='15.60';
     $first['order_item']=[['type'=>'addon_idcsmart_client_level','amount'=>'-15.60']];
     $second=$entry;
     $second['qty']=1;
     $second['customfield']=[];
+    $second['config_options']['customfield']=[];
     $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$first,$second]]);
     $plugin->afterOrderCreate(['id'=>23,'customfield'=>[]]);
     $manual=array_values(array_filter(\think\facade\Db::$items,function($item){return $item['type']==='manual';}));
@@ -153,7 +202,7 @@ namespace {
         ['id'=>52,'order_id'=>25,'client_id'=>1,'host_id'=>51,'product_id'=>3,'type'=>'addon_promo_code','amount'=>'-31.20'],
     ];
     $stackable=$second;
-    $stackable['customfield']=['promo_code'=>'Stack123'];
+    $stackable['config_options']['customfield']=['promo_code'=>'Stack123'];
     $plugin->beforeOrderCreate(['client_id'=>1,'cart'=>[$stackable]]);
     $plugin->afterOrderCreate(['id'=>25,'customfield'=>[]]);
     if (\think\facade\Db::$order['amount']!=='109.20') {

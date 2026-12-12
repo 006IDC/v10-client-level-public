@@ -178,9 +178,16 @@ final class OrderPricingService
             if (!is_array($options)) {
                 return ['status' => 200];
             }
-            $couponCode = $entry['customfield']['promo_code'] ?? ($options['promo_code'] ?? '');
+            // CartModel passes each row's customfield into the newly created
+            // host_customfield map. PromoCode redeems that host value, even if
+            // checkout's global customfield contains another code.
+            $couponCode = $entry['customfield']['promo_code'] ?? '';
             if ($couponCode !== '' && !is_string($couponCode)) {
                 return ['status' => 200];
+            }
+            unset($options['promo_code']);
+            if (isset($options['customfield']) && is_array($options['customfield'])) {
+                unset($options['customfield']['promo_code']);
             }
             if ($couponCode !== '') {
                 $options['promo_code'] = $couponCode;
