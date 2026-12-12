@@ -2,36 +2,35 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Existing version tag to build and publish
-        required: true
-        type: string
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
-  artifact-metadata: write
+  contents: read
 
 concurrency:
-  group: release-${{ inputs.ref || github.ref_name }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verify:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     runs-on: ubuntu-latest
-    env:
-      RELEASE_REF: ${{ inputs.ref || github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.RELEASE_REF }}
+          persist-credentials: false
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -40,29 +39,11 @@ jobs:
           extensions: bcmath, zip
           coverage: none
 
-      - name: Verify and build release assets
+      - name: Build and validate the tagged installer
         run: |
-          php tests/money_test.php
-          php tests/contract_test.php
-          php tests/expired_discount_test.php
-          php tests/new_order_amount_test.php
-          php tests/native_quote_adapter_test.php
-          php tests/official_submit_test.php
-          php tests/withdraw_scan_test.php
-          php tools/open_source_audit.php
           php tools/build_release.php
-          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-          unzip -tq dist/*_zjmf_v10_import.zip
+          python3 .github/check_package.py
 
-      - name: Check version and install path
-        run: |
-          tag="$RELEASE_REF"
-          test "$tag" = "$(jq -r .version docs/RELEASE-ASSETS.json)"
-          installer="dist/$(jq -r .installer docs/RELEASE-ASSETS.json)"
-          unzip -tq "$installer"
-          unzip -Z1 "$installer" | grep -Fx 'addon/idcsmart_client_level/IdcsmartClientLevel.php'
-          unzip -p "$installer" 'addon/idcsmart_client_level/IdcsmartClientLevel.php' | grep -F "'${tag#v}'"
-          if unzip -Z1 "$installer" | grep -v '^addon/idcsmart_client_level/'; then exit 1; fi
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -84,14 +65,25 @@ jobs:
           subject-path: |
             dist/*.zip
             dist/SHA256SUMS.txt
+            dist/manifest.json
 
-      - name: Create draft and publish immutable GitHub release
+      - name: Publish or verify the immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$RELEASE_REF" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_REF" --verify-tag --notes-file "docs/RELEASE-${RELEASE_REF#v}.md" --draft
-          test "$(gh release view "$RELEASE_REF" --json isDraft --jq .isDraft)" = "true" || {
-            echo "::error::Release $RELEASE_REF is already published and immutable."
-            exit 1
-          }
-          gh release upload "$RELEASE_REF" dist/* docs/INSTALLATION.md docs/COMPATIBILITY.md --clobber
-          gh release edit "$RELEASE_REF" --draft=false
+          tag="$GITHUB_REF_NAME"
+          installer="$(jq -r .installer docs/RELEASE-ASSETS.json)"
+          preview="$(jq -r .prerelease docs/RELEASE-ASSETS.json)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$tag" --json isDraft,isPrerelease > "$RUNNER_TEMP/release.json"; then
+            if jq -e '.isDraft == false' "$RUNNER_TEMP/release.json"; then
+              test "$(jq -r .isPrerelease "$RUNNER_TEMP/release.json")" = "$preview"
+              gh release download "$tag" --pattern "$installer" --output "$RUNNER_TEMP/published.zip"
+              python3 .github/check_package.py "$RUNNER_TEMP/published.zip"
+              exit 0
+            fi
+          else
+            gh release create "$tag" --verify-tag --draft --prerelease="$preview" --notes-file "docs/RELEASE-${tag#v}.md"
+          fi
+          gh release upload "$tag" dist/* docs/INSTALLATION.md docs/COMPATIBILITY.md --clobber
+          gh release edit "$tag" --draft=false --prerelease="$preview"
