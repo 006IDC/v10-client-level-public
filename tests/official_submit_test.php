@@ -185,6 +185,9 @@ namespace {
     expectCase($result['status'] === 200 && $GLOBALS['withdraw_row']['status'] === 'pending'
         && count($GLOBALS['audits']) === 1, '确认原生无单后应解锁且留审计');
     $reference = new \ReflectionMethod($service, 'officialPaidReference');
+    if (PHP_VERSION_ID < 80100) {
+        $reference->setAccessible(true);
+    }
     $official = new class {
         public function toArray() { return ['id' => 81, 'transaction_id' => 9]; }
     };
