@@ -2,6 +2,8 @@
 
 use think\facade\Route;
 
+app()->middleware->route(\addon\idcsmart_client_level\middleware\QuoteMiddleware::class);
+
 Route::get('client-level/invite/:code', "\\addon\\idcsmart_client_level\\controller\\clientarea\\InviteController@invite")
     ->append(['_plugin' => 'idcsmart_client_level', '_controller' => 'invite', '_action' => 'invite']);
 

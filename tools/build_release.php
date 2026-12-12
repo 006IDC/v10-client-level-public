@@ -16,7 +16,7 @@ if (!is_dir($outputDir) && !mkdir($outputDir, 0775, true) && !is_dir($outputDir)
     exit(1);
 }
 
-$runtimeDirectories = ['controller', 'lang', 'lib', 'model', 'public', 'template'];
+$runtimeDirectories = ['controller', 'lang', 'lib', 'middleware', 'model', 'public', 'template'];
 $runtimeFiles = [
     'IdcsmartClientLevel.php',
     'auth.php',

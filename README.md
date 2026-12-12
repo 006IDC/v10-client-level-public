@@ -1,9 +1,11 @@
 # V10 用户等级与推广权益插件（开源版）
 
-**发行版本：** [v1.6.4](https://github.com/006IDC/v10-client-level-public/releases/tag/v1.6.4)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [发行验证](docs/RELEASE-1.6.4.md)。
+**发行版本：** [v1.6.5](https://github.com/006IDC/v10-client-level-public/releases/tag/v1.6.5)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [发行验证](docs/RELEASE-1.6.5.md)。
 
 支持指定10.7.5原包；官方默认 PC 主题同时提供响应式手机 H5。具体已验业务见兼容范围，10.4.6、独立 mobile 与第三方主题未验。同公开旧版走原生本地升级，不用卸载重装代替。
 
+
+1.6.5补齐普通模块报价与真实下单的等级差额，以及单次排他券余件优惠；正常安装和配置即可使用，无需额外兼容工具或修改官方文件。
 
 适用于 ZJMF-CBAP V10 的用户等级与推广权益 Addon，使用独立消费和推广贡献门槛，并衔接官方提现流程。
 
@@ -22,10 +24,10 @@
 
 已验环境：指定V10 10.7.5、PHP7.4.34、MySQL5.7.44，需BCMath。
 
-1. 从 [Releases](https://github.com/006IDC/v10-client-level-public/releases) 下载 `idcsmart_client_level_v1.6.4_zjmf_v10_import.zip`，核对 `SHA256SUMS.txt`，通过 V10 原生流程安装并启用。
-2. 保持 `IdcsmartClientLevel / idcsmart_client_level` 身份；提前配置官方提现插件与收款方式。同公开旧版按[部署与升级](docs/INSTALLATION.md)原位升级，历史权益先只读核对，详细配置见[使用文档](docs/repository-guide.md)。
+1. 从 [Releases](https://github.com/006IDC/v10-client-level-public/releases) 下载 `idcsmart_client_level_v1.6.5_zjmf_v10_import.zip`，核对 `SHA256SUMS.txt`，通过 V10 原生流程安装并启用。
+2. 保持 `IdcsmartClientLevel / idcsmart_client_level` 身份；仅使用提现功能时配置官方提现插件与收款方式。同公开旧版按[部署与升级](docs/INSTALLATION.md)原位升级，历史权益先只读核对，详细配置见[使用文档](docs/repository-guide.md)。
 
-> 普通开源安装包不等同部署方签名升级包；充值不计消费，退款强制回算。
+> 公开安装包直接使用V10原生安装/本地升级流程，不需要部署方签名工具。充值不计消费，退款按原生事实回算。
 
 ## 版本与兼容性
 

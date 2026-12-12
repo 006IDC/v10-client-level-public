@@ -34,6 +34,8 @@ if (preg_match('/\bDROP\s+TABLE\b/i', $entry)) {
 
 $requiredHooks = [
     'clientDiscountByAmount',
+    'beforeOrderCreate',
+    'afterOrderCreate',
     'getClientLevelList',
     'adminClientIndex',
     'orderPaid',
@@ -107,10 +109,12 @@ requireContains($model, 'class IdcsmartClientLevelModel', '核心直连模型');
 requireContains($model, 'public function productDiscount(', '核心直连折扣方法');
 requireContains($model, 'public function clientDiscount(', 'Server 模块折扣方法');
 requireContains($model, "'discount' => \$discount", 'Hook 折扣返回字段');
-requireContains($entry, "'version' => '1.6.4'", '发布版本');
+requireContains($entry, "'version' => '1.6.5'", '发布版本');
 requireContains($entry, '`referral_level_amount`', '既有等级策略表推广贡献门槛');
 requireContains($entry, '$this->ensureClientareaNavigation();', '覆盖升级前台导航同步');
 requireContains($entry, '$this->ensureHookRegistrations();', '覆盖升级 Hook 同步');
+requireContains($entry, "'before_order_create'", '升级补齐下单前 Hook');
+requireContains($entry, "'after_order_create'", '升级补齐下单后 Hook');
 requireContains($entry, '`official_withdraw_id`', '官方提现幂等关联字段');
 requireContains($entry, '`official_method_id`', '未知提交的官方方式身份快照');
 requireContains($entry, '`eligible_review_time`', '提交时冻结审核时间快照');
@@ -261,7 +265,7 @@ foreach ([
 }
 
 if (substr_count($entry, 'CREATE TABLE IF NOT EXISTS') !== 20) {
-    failTest('1.6.4 不应新增业务表');
+    failTest('1.6.5 不应新增业务表');
 }
 
 echo "contract_test: OK\n";

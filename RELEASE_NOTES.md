@@ -1,3 +1,5 @@
+当前版本1.6.5请使用[安装说明](docs/INSTALLATION.md)与[本版验证](docs/RELEASE-1.6.5.md)。下文保留1.6.3历史说明，不作当前安装前置。
+
 # v1.6.3 发布说明
 
 `IdcsmartClientLevel 1.6.3` 是面向 ZJMF-CBAP V10 的用户等级、双线贡献与推广权益插件。

@@ -1,8 +1,8 @@
 {
-  "version": "v1.6.4",
-  "installer": "idcsmart_client_level_v1.6.4_zjmf_v10_import.zip",
-  "sha256": "01ec60f41e61657c5fd48af1b3686cbb3512c54aca107088a19480beabc6c3e6",
+  "version": "v1.6.5",
+  "installer": "idcsmart_client_level_v1.6.5_zjmf_v10_import.zip",
+  "sha256": "89aada80f8151417b89af0713acfb9f7e9495924af7c75343a39d48868a9781e",
   "prerelease": false,
-  "runtime_members": 30,
+  "runtime_members": 32,
   "install_directory": "public/plugins/addon/idcsmart_client_level"
 }
