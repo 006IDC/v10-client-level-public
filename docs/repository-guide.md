@@ -1,6 +1,6 @@
-# 旧等级整合版 v1.6.6 安装与升级
+# 旧等级整合版 v1.6.7 安装与升级
 
-[下载 idcsmart_client_level_v1.6.6_zjmf_v10_import.zip](https://github.com/006IDC/v10-client-level-public/releases/download/v1.6.6/idcsmart_client_level_v1.6.6_zjmf_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
+[下载 idcsmart_client_level_v1.6.7_zjmf_v10_import.zip](https://github.com/006IDC/v10-client-level-public/releases/download/v1.6.7/idcsmart_client_level_v1.6.7_zjmf_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
 
 与独立等级二选一。使用提现功能时需启用官方提现插件并配置方式。
 

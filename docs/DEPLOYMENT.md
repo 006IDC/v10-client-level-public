@@ -1,6 +1,6 @@
-# 旧等级整合版 v1.6.6 安装与升级
+# 旧等级整合版 v1.6.7 安装与升级
 
-[下载 idcsmart_client_level_v1.6.6_zjmf_v10_import.zip](https://github.com/006IDC/v10-client-level-public/releases/download/v1.6.6/idcsmart_client_level_v1.6.6_zjmf_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
+[下载 idcsmart_client_level_v1.6.7_zjmf_v10_import.zip](https://github.com/006IDC/v10-client-level-public/releases/download/v1.6.7/idcsmart_client_level_v1.6.7_zjmf_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
 
 与独立等级二选一。使用提现功能时需启用官方提现插件并配置方式。
 
@@ -8,7 +8,7 @@
 
 入口文件应为 `public/plugins/addon/idcsmart_client_level/IdcsmartClientLevel.php`。
 
-同一插件从 1.6.5 升级时，先备份原目录和数据库，按上面的目录覆盖本插件文件，在后台选择「本地升级」，核对版本和原配置。不要卸载重装或替换整个分类目录。
+同一插件从 1.6.6 升级时，先备份原目录和数据库，按上面的目录覆盖本插件文件，在后台选择「本地升级」，核对版本和原配置。不要卸载重装或替换整个分类目录。
 
 目标目录：`public/plugins/addon/idcsmart_client_level`。安装后分配权限；数字菜单ID使用本机原生导航。升级须先保存源码和数据库恢复物，再走原生本地升级，核旧业务，不用卸载重装代替升级。
 
@@ -22,6 +22,6 @@
 2. 从插件后台「等级策略」设置等级与双轴门槛，在「规则设置」选择自动升级、推广贡献和提现规则并保存。用合成客户打开会员中心等级入口，确认显示的等级与后台一致。
 3. 需要推广提现时，在官方提现管理核对单据。插件后台「提现待核」仅在官方记录已核实后关联或解锁，不会代替官方出款。
 
-本轮基线为指定 V10 10.7.5；官方默认 PC 主题可自适应为手机 H5，无需单独 mobile 主题。具体业务验收见兼容范围。测试实例未启用ONLY_FULL_GROUP_BY，其他严格模式保留；包不会修改目标MySQL设置。目标站的依赖与原生设置须另核，不能把该原包结果外推其他构建或主题。
+本轮基线为指定 V10 10.7.5；官方默认 PC 主题可自适应为手机 H5，无需单独 mobile 主题。具体业务验收见兼容范围。此前业务测试实例未启用ONLY_FULL_GROUP_BY，其他严格模式保留；包不会修改目标MySQL设置。目标站的依赖与原生设置须另核，不能把该原包结果外推其他构建或主题。
 
 真实渠道结果与具体部署需单独核实。历史只读检查先按准确实例授权，不自动补账、补发、迁码或重放付款。安装包不修改宿主或其他插件文件，首次安装无需运行历史只读核查工具。
