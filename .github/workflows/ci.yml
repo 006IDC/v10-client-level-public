@@ -41,5 +41,5 @@ jobs:
         run: |
           php tools/build_release.php
           php tools/build_github_source.php
-          unzip -t dist/idcsmart_client_level_v1.6.4_zjmf_v10_import.zip
-          unzip -t dist/idcsmart_client_level_v1.6.4_github_source.zip
+          unzip -t dist/*_zjmf_v10_import.zip
+          unzip -t dist/*_github_source.zip
