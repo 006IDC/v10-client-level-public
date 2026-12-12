@@ -3,6 +3,7 @@
 namespace addon\idcsmart_client_level\model;
 
 use addon\idcsmart_client_level\lib\Money;
+use addon\idcsmart_withdraw\model\IdcsmartWithdrawModel;
 use think\facade\Db;
 
 class WithdrawService
@@ -298,7 +299,7 @@ class WithdrawService
             $officialId = $after['latest_id'];
             Db::startTrans();
             try {
-                $official = Db::name('addon_idcsmart_withdraw')->where('id', $officialId)->lock(true)->find();
+                $official = (new IdcsmartWithdrawModel())->where('id', $officialId)->lock(true)->find();
                 $linked = Db::name('addon_idcsmart_client_level_withdraw')
                     ->where('official_withdraw_id', $officialId)->find();
                 if ($official && !$linked) {
@@ -386,7 +387,7 @@ class WithdrawService
                 return ['status' => 400, 'msg' => '本地收款资料无法核对'];
             }
             if ($action === 'bind') {
-                $official = Db::name('addon_idcsmart_withdraw')->where('id', $officialId)->lock(true)->find();
+                $official = (new IdcsmartWithdrawModel())->where('id', $officialId)->lock(true)->find();
                 $duplicate = Db::name('addon_idcsmart_client_level_withdraw')
                     ->where('official_withdraw_id', $officialId)->where('id', '<>', $id)->find();
                 $methodId = (int) ($row['official_method_id'] ?? 0);
@@ -410,7 +411,7 @@ class WithdrawService
                     Db::rollback();
                     return ['status' => 409, 'msg' => '提交仍可能进行中，请稍后复核'];
                 }
-                $possible = Db::name('addon_idcsmart_withdraw')
+                $possible = (new IdcsmartWithdrawModel())
                     ->where('source', self::OFFICIAL_SOURCE)->where('client_id', (int) $row['client_id'])
                     ->where('amount', $row['amount'])->where('account', $account)->where('name', $name)
                     ->where('create_time', '>=', (int) $row['update_time'])->find();
@@ -489,7 +490,7 @@ class WithdrawService
             $rows = $query->field('id,client_id,official_withdraw_id')->limit($limit)->select()->toArray();
             foreach ($rows as $row) {
                 $lastId = (int) $row['id'];
-            $official = Db::name('addon_idcsmart_withdraw')->alias('w')
+            $official = (new IdcsmartWithdrawModel())->alias('w')
                 ->leftJoin('transaction t', 't.id=w.transaction_id')
                 ->field('w.id,w.source,w.status,w.reason,w.transaction_id,w.update_time,t.transaction_number')
                 ->where('w.id', (int) $row['official_withdraw_id'])
@@ -744,7 +745,7 @@ class WithdrawService
 
             $officialId = (int) ($row['official_withdraw_id'] ?? 0);
             if ($officialId > 0) {
-                $official = Db::name('addon_idcsmart_withdraw')
+                $official = (new IdcsmartWithdrawModel())
                     ->where('id', $officialId)->where('source', self::OFFICIAL_SOURCE)->lock(true)->find();
                 if ($official && (int) $official['status'] === 3) {
                     Db::commit();
@@ -823,6 +824,9 @@ class WithdrawService
 
     private static function officialPaidReference($official)
     {
+        if (is_object($official) && method_exists($official, 'toArray')) {
+            $official = $official->toArray();
+        }
         $official = is_array($official) ? $official : [];
         $transactionId = (int) ($official['transaction_id'] ?? 0);
         if ($transactionId > 0) {

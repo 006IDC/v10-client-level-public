@@ -2,7 +2,10 @@
 
 namespace think\facade {
     class Db {
-        public static function name($table) { return new \OfficialSubmitQuery($table); }
+        public static function name($table) {
+            if ($table === 'addon_idcsmart_withdraw') throw new \RuntimeException('official table bypasses model');
+            return new \OfficialSubmitQuery($table);
+        }
         public static function startTrans() {}
         public static function commit() {}
         public static function rollback() {}
@@ -14,6 +17,9 @@ namespace addon\idcsmart_withdraw\model {
         public function idcsmartWithdrawMethodList() { return ['list' => [['id' => 3, 'name' => '支付宝']]]; }
     }
     class IdcsmartWithdrawModel {
+        public function __call($method, $args) {
+            return (new \OfficialSubmitQuery('addon_idcsmart_withdraw'))->$method(...$args);
+        }
         public function idcsmartWithdrawList($param, $app) {
             if ($app !== 'home' || $param['source'] !== 'IdcsmartClientLevel' || $param['client_id'] !== 7) {
                 throw new \RuntimeException('wrong official list scope');
@@ -81,6 +87,7 @@ namespace {
         }
         public function value($field) {
             if (!empty($GLOBALS['debt_read_fails'])) throw new \RuntimeException('DB unavailable');
+            if ($this->table === 'transaction') return 'TX-81';
             return '0.00';
         }
         public function update($changes) {
@@ -177,5 +184,10 @@ namespace {
     $result = $service::recoverOfficialSubmission(5, 'unlock', 0, '原生来源列表与通知日志均确认未创建', 9);
     expectCase($result['status'] === 200 && $GLOBALS['withdraw_row']['status'] === 'pending'
         && count($GLOBALS['audits']) === 1, '确认原生无单后应解锁且留审计');
+    $reference = new \ReflectionMethod($service, 'officialPaidReference');
+    $official = new class {
+        public function toArray() { return ['id' => 81, 'transaction_id' => 9]; }
+    };
+    expectCase($reference->invoke(null, $official) === 'TX-81', '官方模型对象应保留汇款流水号');
     fwrite(STDOUT, "official_submit_test: OK\n");
 }
